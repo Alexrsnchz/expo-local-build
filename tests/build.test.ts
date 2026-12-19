@@ -1,0 +1,190 @@
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { needsPrebuild, pickArtifact } from '../src/build/android.js';
+import {
+  createArtifactPath,
+  createGradleCommand,
+  createPrebuildCommand,
+} from '../src/build/commands.js';
+import {
+  createVersionEnv,
+  RELEASE_INIT_SCRIPT,
+  RELEASE_SCRIPT_PATH,
+} from '../src/build/release-script.js';
+import { KEYSTORE_FILE_NAME, loadSigningEnv, readKeystore } from '../src/build/signing.js';
+import { parseConfig } from '../src/config/load.js';
+
+const config = parseConfig('{ "profiles": { "production": {} } }');
+
+/** Forces the JavaScript to be bundled again, since its variables may have changed. */
+const FRESH_BUNDLE = [':app:createBundleReleaseJsAndAssets', '--rerun'];
+
+describe('createGradleCommand', () => {
+  it.each([
+    ['development', [':app:assembleDebug'], 'development'],
+    ['preview', [...FRESH_BUNDLE, ':app:assembleRelease'], 'production'],
+  ] as const)('%s runs %s', (profile, tasks, nodeEnv) => {
+    expect(createGradleCommand('/app', profile, { API: 'x' }, undefined, 'linux')).toEqual({
+      file: 'sh',
+      args: ['./gradlew', ...tasks],
+      cwd: path.join('/app', 'android'),
+      env: { API: 'x', NODE_ENV: nodeEnv },
+    });
+  });
+
+  it('goes through cmd.exe on Windows', () => {
+    const { file, args } = createGradleCommand(
+      'C:\\dev\\a & b',
+      'preview',
+      { API: 'a & b' },
+      undefined,
+      'win32',
+    );
+    expect(file).toBe('cmd.exe');
+    // Nothing that depends on the user may reach the command line of cmd.exe.
+    expect(args).toEqual([
+      '/d',
+      '/s',
+      '/c',
+      '.\\gradlew.bat',
+      ...FRESH_BUNDLE,
+      ':app:assembleRelease',
+    ]);
+  });
+
+  it('signs production without showing the secrets in the arguments', () => {
+    const command = createGradleCommand('/app', 'production', {}, { SECRET: 'abc' }, 'linux');
+    expect(command.args).toEqual([
+      './gradlew',
+      ...FRESH_BUNDLE,
+      ...[':app:bundleRelease', '--init-script', RELEASE_SCRIPT_PATH],
+    ]);
+    expect(command.env).toEqual({ NODE_ENV: 'production', SECRET: 'abc' });
+  });
+});
+
+describe('createPrebuildCommand', () => {
+  it('runs the Expo CLI of the project with Node', () => {
+    expect(createPrebuildCommand('/app', '/app/cli', 'preview', { API: 'x' })).toEqual({
+      file: process.execPath,
+      args: ['/app/cli', 'prebuild', '--platform', 'android', '--no-install'],
+      cwd: '/app',
+      env: { API: 'x', NODE_ENV: 'production' },
+    });
+  });
+});
+
+describe('createArtifactPath', () => {
+  it.each([
+    [{ profile: 'preview', platform: 'android', target: 'device' }, 'preview-android', '.apk'],
+    [{ profile: 'production', platform: 'android' }, 'production-android', '.aab'],
+  ] as const)('names the file after the build and the local time', (selection, name, extension) => {
+    const now = new Date(2026, 0, 31, 9, 5, 0);
+    expect(createArtifactPath('/app', config, selection, now)).toBe(
+      path.resolve(`/app/builds/${name}-2026-01-31-09-05-00${extension}`),
+    );
+  });
+});
+
+describe('pickArtifact', () => {
+  it('finds the app among the other files of Gradle', () => {
+    expect(pickArtifact(['output-metadata.json', 'app.apk'], '.apk', 'out')).toBe('app.apk');
+  });
+
+  it('does not guess', () => {
+    expect(() => pickArtifact([], '.apk', 'out')).toThrow('no .apk in out');
+    expect(() => pickArtifact(['a.apk', 'b.apk'], '.apk', 'out')).toThrow('a.apk, b.apk');
+  });
+});
+
+// Prebuild deletes android/, so a mistake here would destroy work of the user.
+describe('needsPrebuild', () => {
+  let root: string;
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'elb-'));
+  });
+  afterEach(() => rm(root, { recursive: true, force: true }));
+
+  it('generates android/ when it does not exist', async () => {
+    expect(await needsPrebuild(root)).toBe(true);
+  });
+
+  it('regenerates android/ only when Git ignores it', async () => {
+    execFileSync('git', ['init', '--quiet'], { cwd: root });
+    await mkdir(path.join(root, 'android'));
+    expect(await needsPrebuild(root)).toBe(false);
+    await writeFile(path.join(root, '.gitignore'), '/android\n');
+    expect(await needsPrebuild(root)).toBe(true);
+  });
+
+  it('leaves android/ alone outside a Git repository', async () => {
+    await mkdir(path.join(root, 'android'));
+    expect(await needsPrebuild(root)).toBe(false);
+  });
+});
+
+describe('loadSigningEnv', () => {
+  let root: string;
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'elb-'));
+  });
+  afterEach(() => rm(root, { recursive: true, force: true }));
+
+  it('uses only the environment when the project has no keystore file', async () => {
+    expect(await loadSigningEnv(root, { A: '1' })).toEqual({ A: '1' });
+  });
+
+  it('prefers the file of the project and keeps the rest of the environment', async () => {
+    // Saved by a Windows editor: byte order mark, CRLF and a path with backslashes.
+    const text = "\uFEFFANDROID_KEY_ALIAS=mine\r\nPATH_=C:\\new\\a.jks\r\nPASS='a#b'\r\n";
+    await writeFile(path.join(root, KEYSTORE_FILE_NAME), text);
+    expect(await loadSigningEnv(root, { ANDROID_KEY_ALIAS: 'other', A: '1' })).toEqual({
+      ANDROID_KEY_ALIAS: 'mine',
+      PATH_: 'C:\\new\\a.jks',
+      PASS: 'a#b',
+      A: '1',
+    });
+  });
+});
+
+describe('readKeystore', () => {
+  const env = {
+    ANDROID_KEYSTORE_PATH: 'keys/upload.jks',
+    ANDROID_KEYSTORE_PASSWORD: 'store',
+    ANDROID_KEY_ALIAS: 'upload',
+  };
+
+  it('resolves the path and reuses the password for the key', () => {
+    const file = path.resolve('/app/keys/upload.jks');
+    expect(readKeystore(env, '/app')).toEqual({
+      file,
+      alias: 'upload',
+      env: { ...env, ANDROID_KEYSTORE_PATH: file, ANDROID_KEY_PASSWORD: 'store' },
+    });
+  });
+
+  it('keeps a different password for the key', () => {
+    expect(readKeystore({ ...env, ANDROID_KEY_PASSWORD: 'key' }, '/app')).toMatchObject({
+      env: { ANDROID_KEY_PASSWORD: 'key' },
+    });
+  });
+
+  it('names the variables that are missing or empty', () => {
+    expect(readKeystore({ ANDROID_KEY_ALIAS: 'a', ANDROID_KEYSTORE_PATH: '' }, '/app')).toEqual({
+      missing: ['ANDROID_KEYSTORE_PATH', 'ANDROID_KEYSTORE_PASSWORD'],
+    });
+  });
+
+  it('passes to Gradle exactly the variables that the script reads', () => {
+    const read = [...RELEASE_INIT_SCRIPT.matchAll(/env\['(\w+)'\]/g)].map(([, name]) => name);
+    const keystore = readKeystore(env, '/app');
+    if (!('env' in keystore)) throw new Error('The keystore data is complete');
+    const version = createVersionEnv({ name: '1.0.0', buildNumber: 1 });
+    expect(Object.keys({ ...keystore.env, ...version }).sort()).toEqual(read.sort());
+  });
+});

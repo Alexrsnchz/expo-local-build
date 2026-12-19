@@ -1,0 +1,60 @@
+{
+  "name": "@alexrsnchz/expo-local-build",
+  "version": "0.0.0",
+  "description": "Interactive CLI that runs React Native + Expo builds on your own machine, without the EAS queue.",
+  "keywords": [
+    "expo",
+    "react-native",
+    "build",
+    "cli",
+    "android",
+    "ios"
+  ],
+  "homepage": "https://github.com/Alexrsnchz/expo-local-build#readme",
+  "bugs": "https://github.com/Alexrsnchz/expo-local-build/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Alexrsnchz/expo-local-build.git"
+  },
+  "license": "MIT",
+  "author": "Alexrsnchz",
+  "type": "module",
+  "bin": {
+    "expo-local-build": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "schema.json",
+    "BUILDS.md"
+  ],
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "^10.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.3",
+    "tsup": "^9.0.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

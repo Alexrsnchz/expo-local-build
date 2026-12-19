@@ -1,0 +1,93 @@
+/**
+ * Commands that make up an Android build. They are pure functions, separate from
+ * the execution, so the unit tests can cover every case without building.
+ */
+import path from 'node:path';
+
+import type { ExpoLocalBuildConfig } from '../config/schema.js';
+import type { BuildProfile, BuildSelection } from '../config/types.js';
+import type { Command } from '../utils/process.js';
+import { RELEASE_SCRIPT_PATH } from './release-script.js';
+
+/** What Gradle has to do for each profile, and where it leaves the result. */
+export const ANDROID_VARIANTS: Record<
+  BuildProfile,
+  { task: string; outputDir: string; extension: '.apk' | '.aab' }
+> = {
+  // The debug variant loads the JavaScript from the development server.
+  development: { task: ':app:assembleDebug', outputDir: 'apk/debug', extension: '.apk' },
+  preview: { task: ':app:assembleRelease', outputDir: 'apk/release', extension: '.apk' },
+  // Google Play only accepts new apps as .aab, which cannot be installed directly.
+  production: { task: ':app:bundleRelease', outputDir: 'bundle/release', extension: '.aab' },
+};
+
+/** Environment variables, by name. */
+type Env = Readonly<Record<string, string>>;
+
+/**
+ * The variables of the profile, plus NODE_ENV, by which Expo chooses the .env
+ * files. `expo run:android` sets the same values, so a project gets the same
+ * variables with both.
+ */
+const buildEnv = (profile: BuildProfile, profileEnv: Env): Env => ({
+  ...profileEnv,
+  NODE_ENV: profile === 'development' ? 'development' : 'production',
+});
+
+/** Generates android/ from the app config. */
+export function createPrebuildCommand(
+  projectRoot: string,
+  expoCli: string,
+  profile: BuildProfile,
+  profileEnv: Env,
+): Command {
+  return {
+    file: process.execPath,
+    // The checks already made sure that the dependencies are installed.
+    args: [expoCli, 'prebuild', '--platform', 'android', '--no-install'],
+    cwd: projectRoot,
+    env: buildEnv(profile, profileEnv),
+  };
+}
+
+/** Builds the app. `releaseEnv` is only for production: the keystore and the version. */
+export function createGradleCommand(
+  projectRoot: string,
+  profile: BuildProfile,
+  profileEnv: Env,
+  releaseEnv: Env | undefined,
+  hostOs: NodeJS.Platform = process.platform,
+): Command {
+  const args = [
+    // Gradle does not know that the JavaScript depends on the environment. Without
+    // this, a production build could reuse the JavaScript of a preview one, with its
+    // variables. Debug builds do not contain JavaScript.
+    ...(profile === 'development' ? [] : [':app:createBundleReleaseJsAndAssets', '--rerun']),
+    ANDROID_VARIANTS[profile].task,
+    ...(releaseEnv ? ['--init-script', RELEASE_SCRIPT_PATH] : []),
+  ];
+  return {
+    // Node cannot launch a .bat by itself, it needs cmd.exe. Quoting for cmd.exe is
+    // error prone, so every argument here must be a constant of this package.
+    // On the other systems, sh avoids depending on the execute permission.
+    ...(hostOs === 'win32'
+      ? { file: 'cmd.exe', args: ['/d', '/s', '/c', '.\\gradlew.bat', ...args] }
+      : { file: 'sh', args: ['./gradlew', ...args] }),
+    cwd: path.join(projectRoot, 'android'),
+    env: { ...buildEnv(profile, profileEnv), ...releaseEnv },
+  };
+}
+
+/** Final path of a build. The time keeps it from replacing an older one. */
+export function createArtifactPath(
+  projectRoot: string,
+  config: ExpoLocalBuildConfig,
+  { profile, platform }: BuildSelection,
+  now: Date,
+): string {
+  // The Swedish format is "2026-01-31 09:05:00": local time that sorts by name.
+  // Colons are not allowed in Windows file names.
+  const timestamp = now.toLocaleString('sv-SE').replace(/[: ]/g, '-');
+  const name = `${profile}-${platform}-${timestamp}${ANDROID_VARIANTS[profile].extension}`;
+  return path.resolve(projectRoot, config.outputDir, name);
+}

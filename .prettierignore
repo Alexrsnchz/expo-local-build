@@ -1,0 +1,19 @@
+# The Prettier command also skips what .gitignore lists, but some editors only read
+# this file. That is why the generated folders are repeated here.
+
+# Written by the package manager
+pnpm-lock.yaml
+
+# Generated
+/dist/
+/schema.json
+/coverage/
+
+# Left by trying the CLI inside this repository
+/android/
+/ios/
+/builds/
+/.expo/
+
+# Files of the editor
+.idea/

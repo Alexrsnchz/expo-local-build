@@ -1,0 +1,54 @@
+# @alexrsnchz/expo-local-build
+
+Interactive CLI that builds React Native + Expo apps on your own machine, without the EAS queue, an EAS project or an Expo account.
+
+> **Work in progress.** Android works, tested on Windows with an empty Expo 58 project. iOS is not implemented. The package is not published on npm.
+
+## What it does
+
+Run `expo-local-build` in the root of your Expo project. It asks for a profile, a platform and a target, checks that your machine has what the build needs, builds the app with Gradle, and installs it with `adb`.
+
+| Profile       | Result                                       | Installed |
+| ------------- | -------------------------------------------- | --------- |
+| `development` | Development client                           | Yes       |
+| `preview`     | Release build, to try the app                | Yes       |
+| `production`  | Build for a store, signed with your keystore | No        |
+
+## Where builds can run
+
+| Your system | Android | iOS     |
+| ----------- | ------- | ------- |
+| Windows     | Yes     | No      |
+| macOS       | Yes     | Planned |
+| Linux       | Yes     | No      |
+
+## Requirements for Android
+
+- Node.js, in a version allowed by `engines` in `package.json`.
+- JDK 17.
+- The Android SDK, with `ANDROID_HOME` pointing to it. Android Studio includes it, together with `adb` and the emulator.
+
+The CLI checks all of this before each build and explains how to fix what is missing.
+
+On Windows, keep the project in a short path such as `C:\dev\my-app`: the build fails when a path goes over 260 characters, and it repeats the project path inside its own. Up to 50 characters is a good limit.
+
+## Configuration
+
+Each project has an `expo-local-build.config.json` in its root. [BUILDS.md](./BUILDS.md) explains it, and also how to sign production builds.
+
+## Development
+
+```sh
+pnpm install
+pnpm build
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test
+```
+
+`pnpm build` also generates `schema.json` from the zod schema.
+
+## License
+
+[MIT](./LICENSE)

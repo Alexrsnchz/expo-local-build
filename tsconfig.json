@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    // Type checking only: tsup is what emits the JavaScript.
+    "noEmit": true,
+
+    // Matches the oldest Node version allowed by "engines".
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "types": ["node"],
+
+    // NodeNext enforces the same ESM rules Node applies at runtime.
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+
+    // "strict" plus the checks it leaves out.
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+
+    "skipLibCheck": true
+  },
+  "include": ["src", "tests", "*.config.ts"]
+}

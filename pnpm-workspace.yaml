@@ -1,0 +1,7 @@
+# Settings for developing this repo with pnpm. Not part of the published package.
+
+# pnpm stops the install until every dependency with an install script is either
+# allowed or denied. esbuild works without its script: the binary comes from an
+# optional dependency, and the script only optimizes how it is launched.
+allowBuilds:
+  esbuild: false
