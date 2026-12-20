@@ -31,7 +31,7 @@ describe('createGradleCommand', () => {
   ] as const)('%s runs %s', (profile, tasks, nodeEnv) => {
     expect(createGradleCommand('/app', profile, { API: 'x' }, undefined, 'linux')).toEqual({
       file: 'sh',
-      args: ['./gradlew', ...tasks],
+      args: ['./gradlew', '--no-daemon', ...tasks],
       cwd: path.join('/app', 'android'),
       env: { API: 'x', NODE_ENV: nodeEnv },
     });
@@ -52,6 +52,7 @@ describe('createGradleCommand', () => {
       '/s',
       '/c',
       '.\\gradlew.bat',
+      '--no-daemon',
       ...FRESH_BUNDLE,
       ':app:assembleRelease',
     ]);
@@ -61,6 +62,7 @@ describe('createGradleCommand', () => {
     const command = createGradleCommand('/app', 'production', {}, { SECRET: 'abc' }, 'linux');
     expect(command.args).toEqual([
       './gradlew',
+      '--no-daemon',
       ...FRESH_BUNDLE,
       ...[':app:bundleRelease', '--init-script', RELEASE_SCRIPT_PATH],
     ]);

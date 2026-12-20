@@ -63,6 +63,10 @@ export function createGradleCommand(
   hostOs: NodeJS.Platform = process.platform,
 ): Command {
   const args = [
+    // By default Gradle keeps its process for the next builds, also of other projects,
+    // and each one leaves less free memory of a kind that Expo limits to 512 MB. After
+    // three to six builds, one fails with "Metaspace". A new process costs about 14 s.
+    '--no-daemon',
     // Gradle does not know that the JavaScript depends on the environment. Without
     // this, a production build could reuse the JavaScript of a preview one, with its
     // variables. Debug builds do not contain JavaScript.

@@ -142,6 +142,12 @@ nodeLinker: hoisted
 
 Older versions of pnpm read it from `.npmrc`, as `node-linker=hoisted`. pnpm 12 ignores it there.
 
+**The Android build fails with "Metaspace" or "Java heap space".** Gradle ran out of memory, which can happen in projects with many native libraries. Give it more in the `.gradle/gradle.properties` file of your user folder, which wins over the one of the project:
+
+```properties
+org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m
+```
+
 **The phone rejects the app with `INSTALL_FAILED_USER_RESTRICTED`.** Unlock it and accept the request on its screen. Xiaomi devices also need "Install via USB" in the developer options.
 
 **The app opens on a screen called "Development servers".** It is a `development` build, which gets its code from your computer.
