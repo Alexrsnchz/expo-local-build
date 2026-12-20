@@ -13,7 +13,7 @@ Checking the environment...
 ✔ Java (JDK)
 ✔ Android SDK
 ...
-Build ready: C:\dev\my-app\builds\preview-android-2026-01-31-09-05-00.apk
+Build ready: C:\dev\my-app\builds\preview-android_2026-01-31_09h05m00s.apk
 ```
 
 > **Status.** Android is tested on Windows and iOS on the simulator, both with an empty Expo 58 project. Physical iPhones and the final `.ipa` for the App Store **have never been tested**, because they need an Apple account. The package is not on npm yet.
@@ -62,7 +62,9 @@ Before each build, it checks that your machine has everything, and explains how 
 
 The CLI does not upload anything. You publish the `.aab` in Play Console, and the `.ipa` with Transporter.
 
-`development` needs the `expo-dev-client` package in your app, and the server running: `npx expo start`.
+To try a build on a physical Android device, choose between installing it by USB and only creating the `.apk`, to send it to the phone any other way.
+
+`development` needs the `expo-dev-client` package in your app, and the server running: `npx expo start`. **The phone and the computer must be on the same network**, unless you use the USB cable. The other profiles carry their code inside, so they need neither.
 
 ## Where builds can run
 
@@ -109,7 +111,17 @@ Older versions of pnpm read it from `.npmrc`, as `node-linker=hoisted`. pnpm 12 
 
 **The phone rejects the app with `INSTALL_FAILED_USER_RESTRICTED`.** Unlock it and accept the request on its screen. Xiaomi devices also need "Install via USB" in the developer options.
 
-**No device is found.** Run `adb devices`. If the phone is not in the list, turn on "USB debugging" in its developer options. If it says `unauthorized`, accept the request on its screen.
+**The app opens on a screen called "Development servers".** It is a `development` build, which gets its code from your computer.
+
+- With the USB cable: run `npx expo start --localhost` and press `a`, or `Shift+A` to choose between several devices.
+- Without it: connect the phone to the same network as the computer, run `npx expo start`, and choose the server in the app or scan the QR code of the terminal.
+
+**A `development` build fails with "Failed to connect" and `ECONNREFUSED`.** The phone cannot reach the server at the address of the error. With the cable, use `--localhost` as above, which does not depend on the network. By Wi-Fi, open `http://<that address>/status` in the browser of the phone:
+
+- If it says `packager-status:running`, the network is fine and the phone is blocking the app. Android 17 asks for permission to use the local network. Some brands and VPN apps also restrict each app.
+- If it does not load, the phone is on another network, the Wi-Fi isolates its devices, as guest and company ones often do, or the server is stopped.
+
+**No device is found.** Without USB, run the build again and choose to only create the `.apk`. With USB, run `adb devices`. If the phone is not in the list, turn on "USB debugging" in its developer options. If it says `unauthorized`, accept the request on its screen.
 
 **The store rejects the build number.** It has already been used. Write the last one used in `app.json` and build again.
 

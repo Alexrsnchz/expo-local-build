@@ -59,9 +59,14 @@ Used by `development` and `preview`. Array of `"emulator"`, `"device"` or both, 
 - `"emulator"`: an Android emulator or an iOS simulator.
 - `"device"`: a physical device. On Android, also the emulators that connect by network, such as Genymotion.
 
-On Android both use the same `.apk`, so the target only decides where it is installed. On iOS they are different builds, so the CLI chooses the simulator or the device before building.
+For a physical Android device, the CLI asks how to install the build:
 
-To install on a physical Android device, turn on "USB debugging" in its developer options and accept the request on its screen. Xiaomi devices also need "Install via USB", or they reject the build with `INSTALL_FAILED_USER_RESTRICTED`.
+- **By USB:** it installs the app with `adb`. In `development`, the app can also use the cable to reach the server, without Wi-Fi: start it with `expo start --localhost` and press `a`.
+- **Only create the `.apk`:** for when USB is blocked, or the phone belongs to someone else. Send the file to the phone by any other means and open it there. Android asks to allow installing apps from that source.
+
+On Android every target uses the same `.apk`, so it only decides where it is installed. On iOS they are different builds, so the CLI chooses the simulator or the device before building.
+
+To install by USB, turn on "USB debugging" in its developer options and accept the request on its screen. Xiaomi devices also need "Install via USB", or they reject the build with `INSTALL_FAILED_USER_RESTRICTED`.
 
 ### `env`
 
@@ -69,7 +74,7 @@ Environment variables for the builds of that profile, as names with a text value
 
 - **Never write secrets here.** The file is committed, and the value of every `EXPO_PUBLIC_` variable ends up inside the app, where anyone can read it.
 - These values win over the ones in your terminal and in the `.env` files.
-- In `development`, the JavaScript comes from the development server. Start the server with the same variables, because this field only reaches the native part.
+- In `development`, the JavaScript comes from the development server, so the phone and the computer must be on the same network, or connected by cable. Start the server with the same variables, because this field only reaches the native part.
 - `NODE_ENV`, `ANDROID_HOME`, `JAVA_HOME` and the variables of the keystore are rejected: the CLI sets the first one, and the others do not belong in a shared file.
 
 ## What each profile builds on Android
@@ -82,7 +87,7 @@ Environment variables for the builds of that profile, as names with a text value
 
 Expo uses `NODE_ENV` to choose the `.env` files. `development` needs the `expo-dev-client` package to work as a development client.
 
-The result is copied to `outputDir`, named after the profile, the platform and the local time, for example `builds/preview-android-2026-01-31-09-05-00.apk`. Old builds are never deleted. Add the folder to `.gitignore`.
+The result is copied to `outputDir`, named after the profile, the platform and the local time, for example `builds/preview-android_2026-01-31_09h05m00s.apk`. Production builds also have the version and the build number: `builds/production-android_v1.2.0_build7_2026-01-31_09h05m00s.aab`. Old builds are never deleted. Add the folder to `.gitignore`.
 
 ## What each profile builds on iOS
 
@@ -119,7 +124,7 @@ The version is kept in `app.json`, where Expo already reads it:
 - **`version`** is what the users see. The CLI asks before each production build whether to keep it or to raise it.
 - **`versionCode`** is a counter for the store, which rejects a repeated one. The CLI adds 1 in each production build. On iOS it is `ios.buildNumber`, written as a text.
 
-When the build finishes, commit the change in `app.json`. If it fails, the previous version is put back. The other profiles do not change it.
+When the build finishes, commit the change in `app.json`. If it fails, the previous version is put back. The other profiles never change it: their builds carry the version that `app.json` has at that moment, or the one of the native folder when [that folder is yours](#the-android-and-ios-folders).
 
 **If your app is already published, write the last number used before your first build here.** It is in Play Console. EAS usually keeps it on its servers and not in `app.json`, and without it the CLI starts at 1.
 

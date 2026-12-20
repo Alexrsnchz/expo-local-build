@@ -18,9 +18,15 @@ const PROFILE_NAMES: Record<BuildProfile, string> = {
 
 const PLATFORM_NAMES: Record<Platform, string> = { android: 'Android', ios: 'iOS' };
 
-const TARGET_NAMES: Record<Platform, Record<Target, string>> = {
-  android: { emulator: 'Emulator', device: 'Physical device' },
-  ios: { emulator: 'Simulator', device: 'Physical device' },
+const ANDROID_TARGET_NAMES: Record<Target | 'file', string> = {
+  emulator: 'Emulator',
+  device: 'Physical device (install it by USB)',
+  file: 'Physical device (only create the .apk)',
+};
+
+const IOS_TARGET_NAMES: Record<Target, string> = {
+  emulator: 'Simulator',
+  device: 'Physical device',
 };
 
 /**
@@ -46,13 +52,27 @@ export async function promptForSelection(config: ExpoLocalBuildConfig): Promise<
 
   if (profile === 'production') return { profile, platform };
 
-  const targets = config.profiles[profile]?.targets;
-  const target = await select({
-    message: 'Where is it going to run?',
-    choices: TARGETS.filter((value) => targets?.includes(value)).map((value) => ({
-      value,
-      name: TARGET_NAMES[platform][value],
-    })),
-  });
+  const allowed = config.profiles[profile]?.targets;
+  const targets = TARGETS.filter((value) => allowed?.includes(value));
+  if (platform === 'ios') {
+    return { profile, platform, target: await promptForTarget(targets, IOS_TARGET_NAMES) };
+  }
+
+  // Not everyone can use USB: some companies block the ports. Both ways are always
+  // offered, so that it does not depend on who wrote the config.
+  const androidTargets = targets.flatMap((value) =>
+    value === 'device' ? ([value, 'file'] as const) : [value],
+  );
+  const target = await promptForTarget(androidTargets, ANDROID_TARGET_NAMES);
   return { profile, platform, target };
+}
+
+function promptForTarget<T extends string>(
+  targets: readonly T[],
+  names: Record<T, string>,
+): Promise<T> {
+  return select({
+    message: 'Where is it going to run?',
+    choices: targets.map((value) => ({ value, name: names[value] })),
+  });
 }

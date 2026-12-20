@@ -162,6 +162,13 @@ describe('runChecks', () => {
     expect((await check({ env: {} }))['Android SDK licenses']?.status).toBe('skipped');
   });
 
+  it('needs adb only to install the build', async () => {
+    const onAndroid = (target: 'device' | 'file') =>
+      check({ selection: { profile: 'preview', platform: 'android', target } });
+    expect(await onAndroid('device')).toHaveProperty('adb');
+    expect(await onAndroid('file')).not.toHaveProperty('adb');
+  });
+
   it('checks the layout of pnpm only where it matters', async () => {
     expect(await check({ packageManager: 'npm' })).not.toHaveProperty('pnpm layout');
     expect(await check({ hostOs: 'linux' })).not.toHaveProperty('pnpm layout');

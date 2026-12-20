@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { ExpoLocalBuildConfig } from '../config/schema.js';
 import type { BuildProfile, BuildSelection, Platform } from '../config/types.js';
 import type { Command } from '../utils/process.js';
+import type { ReleaseVersion } from '../version/app-json.js';
 import { RELEASE_SCRIPT_PATH } from './release-script.js';
 
 /** What Gradle has to do for each profile, and where it leaves the result. */
@@ -81,19 +82,29 @@ export function createGradleCommand(
   };
 }
 
-/** Final path of a build. The time keeps it from replacing an older one. */
+/**
+ * Final path of a build. The time keeps it from replacing an older one. A store build
+ * also shows its version, which is what tells one from another in the store.
+ */
 export function createArtifactPath(
   projectRoot: string,
   config: ExpoLocalBuildConfig,
   { profile, platform }: BuildSelection,
   now: Date,
+  version?: ReleaseVersion,
 ): string {
   // The Swedish format is "2026-01-31 09:05:00": local time that sorts by name.
-  // Colons are not allowed in Windows file names.
-  const timestamp = now.toLocaleString('sv-SE').replace(/[: ]/g, '-');
+  // Windows does not allow colons in file names, and with hyphens the time would look
+  // like more of the date, so it becomes "2026-01-31_09h05m00s".
+  const timestamp = now.toLocaleString('sv-SE').replace(/ (\d+):(\d+):(\d+)$/, '_$1h$2m$3s');
   // The App Store takes an .ipa, and simulators only accept an .app.
   const iosExtension = profile === 'production' ? '.ipa' : '.app';
   const extension = platform === 'ios' ? iosExtension : ANDROID_VARIANTS[profile].extension;
-  const name = `${profile}-${platform}-${timestamp}${extension}`;
+  // The name of the version is free text, so it could have characters that are not
+  // valid in a file name.
+  const versionPart = version
+    ? `_v${version.name.replace(/[^\w.-]+/g, '-')}_build${String(version.buildNumber)}`
+    : '';
+  const name = `${profile}-${platform}${versionPart}_${timestamp}${extension}`;
   return path.resolve(projectRoot, config.outputDir, name);
 }

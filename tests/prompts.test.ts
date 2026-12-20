@@ -38,8 +38,29 @@ describe('promptForSelection', () => {
     expect(offered()).toEqual([
       ['development', 'preview', 'production'],
       ['android', 'ios'],
-      ['emulator', 'device'],
+      ['emulator', 'device', 'file'],
     ]);
+  });
+
+  it('does not offer a file on iOS, where it could not be installed', async () => {
+    selectMock
+      .mockResolvedValueOnce('preview')
+      .mockResolvedValueOnce('ios')
+      .mockResolvedValueOnce('device');
+    await promptForSelection(fullConfig);
+    expect(offered()[2]).toEqual(['emulator', 'device']);
+  });
+
+  it('does not offer a file when the config leaves devices out', async () => {
+    const config = parseConfig(
+      JSON.stringify({ profiles: { preview: { targets: ['emulator'] } } }),
+    );
+    selectMock
+      .mockResolvedValueOnce('preview')
+      .mockResolvedValueOnce('android')
+      .mockResolvedValueOnce('emulator');
+    await promptForSelection(config);
+    expect(offered()[2]).toEqual(['emulator']);
   });
 
   it('does not ask for a target in production', async () => {
@@ -63,6 +84,6 @@ describe('promptForSelection', () => {
       .mockResolvedValueOnce('android')
       .mockResolvedValueOnce('device');
     await promptForSelection(config);
-    expect(offered()).toEqual([['preview'], ['android'], ['device']]);
+    expect(offered()).toEqual([['preview'], ['android'], ['device', 'file']]);
   });
 });

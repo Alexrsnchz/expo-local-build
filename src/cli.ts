@@ -16,6 +16,7 @@ import { formatReports } from './checks/report.js';
 import { loadConfig } from './config/load.js';
 import { installOnAndroid } from './install/android.js';
 import { chooseIosDevice, installOnIos } from './install/ios.js';
+import { describeNextSteps } from './install/next-steps.js';
 import { promptForSelection } from './prompts/selection.js';
 import { CliError } from './utils/errors.js';
 import { logger } from './utils/logger.js';
@@ -50,33 +51,44 @@ async function main(): Promise<void> {
   const selection = await promptForSelection(config);
 
   logger.info('\nChecking the environment...');
-  const reports = await runChecks(await createCheckContext(projectRoot, config, selection));
+  const context = await createCheckContext(projectRoot, config, selection);
+  const reports = await runChecks(context);
   logger.info(`${formatReports(reports)}\n`);
   if (reports.some(({ result }) => result.status === 'error')) {
     throw new CliError('The build cannot start until the problems marked with ✖ are fixed.');
   }
 
-  const artifactPath = createArtifactPath(projectRoot, config, selection, new Date());
+  const startedAt = new Date();
   const profileEnv = config.profiles[selection.profile]?.env ?? {};
   if (selection.profile === 'production') {
-    await buildWithNewVersion(projectRoot, selection.platform, (version) =>
-      selection.platform === 'android'
-        ? buildAndroid(projectRoot, selection.profile, profileEnv, artifactPath, version)
-        : buildIosForStore(projectRoot, profileEnv, artifactPath, version),
+    const storePath = await buildWithNewVersion(
+      projectRoot,
+      selection.platform,
+      async (version) => {
+        const file = createArtifactPath(projectRoot, config, selection, startedAt, version);
+        await (selection.platform === 'android'
+          ? buildAndroid(projectRoot, selection.profile, profileEnv, file, version)
+          : buildIosForStore(projectRoot, profileEnv, file, version));
+        return file;
+      },
     );
-    logger.info(`Build ready: ${artifactPath}`);
+    logger.info(`Build ready: ${storePath}`);
     return;
   }
 
+  const artifactPath = createArtifactPath(projectRoot, config, selection, startedAt);
   if (selection.platform === 'android') {
     await buildAndroid(projectRoot, selection.profile, profileEnv, artifactPath);
     logger.info(`\nBuild ready: ${artifactPath}`);
-    await installOnAndroid(artifactPath, selection.target);
+    if (selection.target !== 'file') await installOnAndroid(artifactPath, selection.target);
   } else {
     const device = await chooseIosDevice(selection.target);
     await buildIos(projectRoot, selection.profile, profileEnv, artifactPath, device);
     logger.info(`\nBuild ready: ${artifactPath}`);
     await installOnIos(artifactPath, device);
+  }
+  for (const step of describeNextSteps(selection, context.packageManager)) {
+    logger.info(`\n${step}`);
   }
 }
 

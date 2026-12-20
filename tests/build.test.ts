@@ -88,7 +88,30 @@ describe('createArtifactPath', () => {
   ] as const)('names the file after the build and the local time', (selection, name, extension) => {
     const now = new Date(2026, 0, 31, 9, 5, 0);
     expect(createArtifactPath('/app', config, selection, now)).toBe(
-      path.resolve(`/app/builds/${name}-2026-01-31-09-05-00${extension}`),
+      path.resolve(`/app/builds/${name}_2026-01-31_09h05m00s${extension}`),
+    );
+  });
+});
+
+describe('createArtifactPath with a version', () => {
+  const fileName = (version: string) =>
+    path.basename(
+      createArtifactPath(
+        '/app',
+        config,
+        { profile: 'production', platform: 'android' },
+        new Date(2026, 0, 31, 9, 5, 0),
+        { name: version, buildNumber: 42 },
+      ),
+    );
+
+  it('shows the version and the build number', () => {
+    expect(fileName('1.2.0')).toBe('production-android_v1.2.0_build42_2026-01-31_09h05m00s.aab');
+  });
+
+  it('never leaves the folder nor uses characters that Windows rejects', () => {
+    expect(fileName('../1.0: "beta"/2')).toBe(
+      'production-android_v..-1.0-beta-2_build42_2026-01-31_09h05m00s.aab',
     );
   });
 });

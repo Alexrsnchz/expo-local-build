@@ -73,6 +73,9 @@ export function findReadyDevices(
       (target === 'emulator'
         ? 'Start an emulator'
         : 'Connect a device with USB debugging on and accept the request on its screen') +
-      `, and then run: ${retryCommand}`,
+      `, and then run: ${retryCommand}` +
+      (target === 'device'
+        ? '\nWithout USB, copy the .apk of that command to the phone and open it there.'
+        : ''),
   );
 }

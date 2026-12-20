@@ -154,9 +154,11 @@ export const androidLicensesCheck: Check = {
 
 export const adbCheck: Check = {
   name: 'adb',
-  // Production builds go to a store, so there is nothing to install.
+  // Only needed to install: not for a store, nor when the user installs the .apk.
   appliesTo: ({ selection }) =>
-    selection.platform === 'android' && selection.profile !== 'production',
+    selection.platform === 'android' &&
+    selection.profile !== 'production' &&
+    selection.target !== 'file',
   async run({ env, hostOs, run }) {
     const adb = resolveAdb(env, hostOs);
     const { exitCode } = await run({ file: adb, args: ['version'] });

@@ -15,6 +15,19 @@ const LOCKFILES: readonly (readonly [file: string, manager: PackageManager])[] =
   ['bun.lock', 'bun'],
 ];
 
+const EXEC_COMMANDS: Record<PackageManager, string> = {
+  pnpm: 'pnpm exec',
+  npm: 'npx',
+  yarn: 'yarn',
+  bun: 'bunx',
+};
+
+/** How to run a program installed in the project, to show it to the user. */
+export function createExecCommand(manager: PackageManager | undefined, command: string): string {
+  // npx comes with Node, and also runs what another package manager has installed.
+  return `${manager ? EXEC_COMMANDS[manager] : 'npx'} ${command}`;
+}
+
 /**
  * Finds out which package manager the user's project uses.
  *
