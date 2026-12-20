@@ -59,6 +59,26 @@ export const gitLongPathsCheck: Check = {
   },
 };
 
+export const pnpmLayoutCheck: Check = {
+  name: 'pnpm layout',
+  appliesTo: (context) => onWindows(context) && context.packageManager === 'pnpm',
+  run({ expoCli }) {
+    // By default, the real location of each package is node_modules/.pnpm/<name, version
+    // and hash>/node_modules/<name>. Measured with an empty Expo 58 project, the build
+    // fails with it in a path of 43 characters, where the other layout works.
+    const isIsolated = expoCli?.split(/[\\/]/).includes('.pnpm') ?? false;
+    return Promise.resolve(
+      isIsolated
+        ? {
+            status: 'warning',
+            problem: 'By default pnpm creates very long paths, which make the Android build fail.',
+            fix: 'add "nodeLinker: hoisted" to pnpm-workspace.yaml and run: pnpm install',
+          }
+        : { status: 'ok' },
+    );
+  },
+};
+
 export const projectPathCheck: Check = {
   name: 'Project path length',
   appliesTo: onWindows,

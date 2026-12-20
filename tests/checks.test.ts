@@ -54,7 +54,12 @@ async function check({ programs, ...overrides }: Machine = {}) {
   >;
 }
 
-const WINDOWS_CHECKS = ['Windows long paths', 'Git long paths', 'Project path length'];
+const WINDOWS_CHECKS = [
+  'Windows long paths',
+  'Git long paths',
+  'Project path length',
+  'pnpm layout',
+];
 
 describe('runChecks', () => {
   it('passes on a healthy Windows machine', async () => {
@@ -157,6 +162,11 @@ describe('runChecks', () => {
     expect((await check({ env: {} }))['Android SDK licenses']?.status).toBe('skipped');
   });
 
+  it('checks the layout of pnpm only where it matters', async () => {
+    expect(await check({ packageManager: 'npm' })).not.toHaveProperty('pnpm layout');
+    expect(await check({ hostOs: 'linux' })).not.toHaveProperty('pnpm layout');
+  });
+
   it('never shows the keystore password', async () => {
     const programs = { keytool: { exitCode: 1, stdout: 'secret' } };
     expect(JSON.stringify(await check({ selection: PRODUCTION, programs }))).not.toContain(
@@ -173,6 +183,7 @@ describe('runChecks', () => {
     const results = await check({
       programs: { reg: { stdout: 'LongPathsEnabled REG_DWORD 0x0' }, git: { exitCode: 1 } },
       maxProjectPathLength: 5,
+      expoCli: 'C:\\a\\node_modules\\.pnpm\\expo@58.0.0_hash\\node_modules\\expo\\bin\\cli',
     });
     for (const name of WINDOWS_CHECKS) expect(results[name]?.status).toBe('warning');
   });

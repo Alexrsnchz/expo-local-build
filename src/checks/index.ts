@@ -18,7 +18,12 @@ import {
   xcodeCheck,
 } from './tools.js';
 import type { Check, CheckContext, CheckReport } from './types.js';
-import { gitLongPathsCheck, projectPathCheck, windowsLongPathsCheck } from './windows.js';
+import {
+  gitLongPathsCheck,
+  pnpmLayoutCheck,
+  projectPathCheck,
+  windowsLongPathsCheck,
+} from './windows.js';
 
 /** Every check, in the order in which they are reported. */
 const checks: readonly Check[] = [
@@ -36,6 +41,7 @@ const checks: readonly Check[] = [
   windowsLongPathsCheck,
   gitLongPathsCheck,
   projectPathCheck,
+  pnpmLayoutCheck,
 ];
 
 /** Gathers what the checks need to know about the real machine. */

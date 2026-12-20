@@ -40,7 +40,10 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "tsc && eslint . && prettier --check . && vitest run",
+    "prepack": "tsup",
+    "prepublishOnly": "node --run check"
   },
   "dependencies": {
     "@inquirer/prompts": "^10.0.1",
