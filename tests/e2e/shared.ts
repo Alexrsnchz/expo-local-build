@@ -5,7 +5,7 @@
  * They are not part of `pnpm test`, because they take minutes. The workflows in
  * .github/workflows create the app and run them.
  */
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -105,9 +105,12 @@ export function findBuild(extension: string): string {
   return inApp('builds', name ?? '');
 }
 
+/** The development server. It does not close with this script, so it has to be stopped. */
+let metro: ChildProcess | undefined;
+
 export async function startMetro(): Promise<void> {
   const cli = inApp('node_modules', 'expo', 'bin', 'cli');
-  spawn(process.execPath, [cli, 'start', '--port', String(METRO_PORT)], {
+  metro = spawn(process.execPath, [cli, 'start', '--port', String(METRO_PORT)], {
     cwd: appFolder,
     stdio: 'inherit',
     // In development the variables come from the server, as BUILDS.md explains.
@@ -135,6 +138,9 @@ export async function runTest(platform: string, test: () => Promise<void>): Prom
     console.log(`::error title=${platform} ${profile}::${text}`);
     exitCode = 1;
   }
-  // Metro and the tools of Xcode would otherwise keep this process waiting.
+  // The action of the emulator waits for every program that writes in its log. With the
+  // server still open, the job would only end at its time limit.
+  metro?.kill('SIGKILL');
+  // The tools of Xcode would otherwise keep this process waiting.
   process.exit(exitCode);
 }

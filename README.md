@@ -68,15 +68,15 @@ To try a build on a physical Android device, choose between installing it by USB
 
 ## Where builds can run
 
-| Your system | Android  | iOS                                                        |
-| ----------- | -------- | ---------------------------------------------------------- |
-| Windows     | Yes      | No                                                         |
-| macOS       | Untested | Yes, [tested only on the simulator](#what-has-been-tested) |
-| Linux       | Untested | No                                                         |
+| Your system | Android                                                         | iOS                                                        |
+| ----------- | --------------------------------------------------------------- | ---------------------------------------------------------- |
+| Windows     | Yes                                                             | No                                                         |
+| macOS       | Yes, [tested without installing the app](#what-has-been-tested) | Yes, [tested only on the simulator](#what-has-been-tested) |
+| Linux       | Yes, [tested only on the emulator](#what-has-been-tested)       | No                                                         |
 
 ## What has been tested
 
-Everything below was done with a small Expo 58 project. With the usual native libraries, such as `react-native-reanimated` and `react-native-gesture-handler`, the three Android profiles have been built on Windows, but not opened on a device yet.
+Everything below was done with small Expo 58 projects. With the usual native libraries, such as `react-native-reanimated` and `react-native-gesture-handler`, the app has been built for Android on the three systems and opened on an emulator, but not on a physical device yet.
 
 ### Android: on real devices
 
@@ -87,6 +87,11 @@ Tested on Windows 11, with the emulator and a physical phone.
 | `development` | Installed on the emulator, by USB and from the `.apk`. Opened, and connected to the server       |
 | `preview`     | Installed on the emulator, by USB and from the `.apk`. Opened, with the variables of its profile |
 | `production`  | The `.aab` is created, with the right signature and version. **Never uploaded to Google Play**   |
+
+It is also tested automatically on the machines of GitHub, by [this workflow](./.github/workflows/android.yml). It installs the package in a new app with the usual native libraries, answers the questions of the CLI and checks the result. To save time, it only builds for the processor of the emulator.
+
+- **On Linux**, with Ubuntu 24.04: `development` and `preview` are installed and opened on an emulator, and `production` creates the `.aab` with the right signature and version.
+- **On a Mac**, with macOS 26: the three profiles are built and the files are checked, but the app is not installed, because GitHub does not allow an emulator there.
 
 ### iOS: only on the simulator
 
