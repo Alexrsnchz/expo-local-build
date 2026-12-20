@@ -154,7 +154,7 @@ That code is written and follows the tools of Apple, but it may fail. If you try
 org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m
 ```
 
-**The phone rejects the app with `INSTALL_FAILED_USER_RESTRICTED`.** Unlock it and accept the request on its screen. Xiaomi devices also need "Install via USB" in the developer options.
+**The phone rejects the app with `INSTALL_FAILED_USER_RESTRICTED`.** Unlock it and accept the request on its screen. Some devices may also need "Install via USB" in the developer options.
 
 **The app opens on a screen called "Development servers".** It is a `development` build, which gets its code from your computer.
 
