@@ -2,6 +2,7 @@
 import path from 'node:path';
 
 import { KEYSTORE_FILE_NAME, readKeystore } from '../build/signing.js';
+import { createExecCommand } from '../utils/package-manager.js';
 import { COMMAND_NOT_FOUND } from '../utils/process.js';
 import { resolveJdkTool } from '../utils/tools.js';
 import type { Check, CheckContext } from './types.js';
@@ -21,6 +22,25 @@ export const dependenciesCheck: Check = {
               : 'install the dependencies with your package manager.',
           },
     ),
+};
+
+export const devClientCheck: Check = {
+  name: 'Development client',
+  appliesTo: ({ selection }) => selection.profile === 'development',
+  run: ({ expoCli, hasDevClient, packageManager }) => {
+    if (!expoCli) return Promise.resolve({ status: 'skipped', reason: 'needs the dependencies' });
+    return Promise.resolve(
+      hasDevClient
+        ? { status: 'ok' }
+        : {
+            // Only a warning: a project can also be set up to work without it.
+            status: 'warning',
+            problem:
+              'Without the expo-dev-client package, the app has no screen to choose the development server.',
+            fix: `run: ${createExecCommand(packageManager, 'expo install expo-dev-client')}`,
+          },
+    );
+  },
 };
 
 const needsKeystore = ({ selection }: CheckContext): boolean =>

@@ -57,6 +57,34 @@ describe('updateAppVersion', () => {
   });
 });
 
+describe('updateAppVersion on an app.json written by hand', () => {
+  // Lists on one line, two fields on the same line and the same field in a plugin:
+  // writing the whole object again would change all of them.
+  const text = [
+    '{ "expo": {',
+    '  "plugins": [["a", { "version": "1.0.0", "versionCode": 7 }], "b"],',
+    '  "version" : "1.0.0", "slug": "a",',
+    '  "android": { "versionCode": 7, "permissions": ["CAMERA", "VIBRATE"] }',
+    '}, "version": "1.0.0" }',
+    '',
+  ].join('\n');
+
+  it('changes nothing else', () => {
+    expect(updateAppVersion(text, 'android', { name: '1.1.0', buildNumber: 8 })).toBe(
+      text
+        .replace('"version" : "1.0.0"', '"version" : "1.1.0"')
+        .replace('"versionCode": 7, "permissions"', '"versionCode": 8, "permissions"'),
+    );
+  });
+
+  it('keeps the byte order mark of some Windows editors', () => {
+    const updated = updateAppVersion(`\uFEFF${text}`, 'android', { name: '1.0.0', buildNumber: 8 });
+    expect(updated).toBe(
+      `\uFEFF${text}`.replace('"versionCode": 7, "permissions"', '"versionCode": 8, "permissions"'),
+    );
+  });
+});
+
 describe('nextVersionNames', () => {
   it('offers patch, minor and major', () => {
     const names = nextVersionNames('1.2.3').map(({ value }) => value);
@@ -104,6 +132,18 @@ describe('buildWithNewVersion', () => {
     const failure = () => Promise.reject(new Error('Gradle failed'));
     await expect(buildWithNewVersion(root, 'android', failure)).rejects.toThrow('Gradle failed');
     expect(await read()).toBe(appJson(expo));
+  });
+
+  it('puts back only the version when something else changed app.json', async () => {
+    const expo = { version: '1.0.0', android: { versionCode: 7 } };
+    await writeFile(path.join(root, 'app.json'), appJson(expo));
+    const failure = async () => {
+      const changed = JSON.parse(await read()) as { expo: object };
+      await writeFile(path.join(root, 'app.json'), appJson({ ...changed.expo, slug: 'new' }));
+      throw new Error('Gradle failed');
+    };
+    await expect(buildWithNewVersion(root, 'android', failure)).rejects.toThrow('Gradle failed');
+    expect(await read()).toBe(appJson({ ...expo, slug: 'new' }));
   });
 
   it('explains that app.json is missing', async () => {

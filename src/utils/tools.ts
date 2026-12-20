@@ -33,9 +33,17 @@ export function resolveJdkTool(
  * It is a JavaScript file that Node can run directly. That avoids npx and its
  * equivalents, so it works the same with every package manager.
  */
-export function findExpoCli(projectRoot: string): string | undefined {
+export const findExpoCli = (projectRoot: string): string | undefined =>
+  findInDependencies(projectRoot, 'expo/bin/cli');
+
+/** Whether the project has the package that development builds need. */
+export const hasDevClient = (projectRoot: string): boolean =>
+  findInDependencies(projectRoot, 'expo-dev-client/package.json') !== undefined;
+
+/** Searches as Node does, because in a monorepo the packages can be in a parent folder. */
+function findInDependencies(projectRoot: string, file: string): string | undefined {
   try {
-    return createRequire(path.join(projectRoot, 'package.json')).resolve('expo/bin/cli');
+    return createRequire(path.join(projectRoot, 'package.json')).resolve(file);
   } catch {
     return undefined;
   }

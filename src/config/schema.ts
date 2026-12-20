@@ -62,10 +62,9 @@ export const configSchema = z.strictObject({
   maxProjectPathLength: z
     .int()
     .positive()
-    // Windows limits a full path to 260 characters, and the native build repeats
-    // the project path inside its own. Measured with an empty Expo 58 project, the
-    // build fails over 54. Native libraries can lower that.
-    .default(50)
+    // Windows limits a full path to 260 characters. Measured with the template of
+    // Expo 58 and 20 native libraries, the build works with 80.
+    .default(80)
     .describe('Windows only: warn when the project path has more characters than this.'),
   profiles: z
     .strictObject({

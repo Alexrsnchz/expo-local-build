@@ -10,6 +10,7 @@ import type { BuildProfile, BuildSelection, Platform } from '../config/types.js'
 import type { Command } from '../utils/process.js';
 import type { ReleaseVersion } from '../version/app-json.js';
 import { RELEASE_SCRIPT_PATH } from './release-script.js';
+import { nativeBuildDir, SHORT_PATHS_ARGS } from './short-paths.js';
 
 /** What Gradle has to do for each profile, and where it leaves the result. */
 export const ANDROID_VARIANTS: Record<
@@ -36,7 +37,7 @@ export const buildEnv = (profile: BuildProfile, profileEnv: Env): Env => ({
   NODE_ENV: profile === 'development' ? 'development' : 'production',
 });
 
-/** Generates android/ or ios/ from the app config. */
+/** Generates android/ or ios/ from the app config, always from scratch. */
 export function createPrebuildCommand(
   projectRoot: string,
   expoCli: string,
@@ -46,11 +47,15 @@ export function createPrebuildCommand(
 ): Command {
   return {
     file: process.execPath,
+    // --clean is the default since Expo 57. Before, Expo writes over the old folder, and
+    // what was removed from the app config, such as a permission, stays in the app.
     // The checks already made sure that the dependencies are installed. On iOS, the
     // native ones have a step of their own.
-    args: [expoCli, 'prebuild', '--platform', platform, '--no-install'],
+    args: [expoCli, 'prebuild', '--platform', platform, '--clean', '--no-install'],
     cwd: projectRoot,
-    env: buildEnv(profile, profileEnv),
+    // Expo 54 asks for confirmation when Git has uncommitted changes. There is nothing
+    // to lose here, because the folder to delete is one that Git ignores.
+    env: { ...buildEnv(profile, profileEnv), EXPO_NO_GIT_STATUS: '1' },
   };
 }
 
@@ -62,6 +67,7 @@ export function createGradleCommand(
   releaseEnv: Env | undefined,
   hostOs: NodeJS.Platform = process.platform,
 ): Command {
+  const onWindows = hostOs === 'win32';
   const args = [
     // By default Gradle keeps its process for the next builds, also of other projects,
     // and each one leaves less free memory of a kind that Expo limits to 512 MB. After
@@ -73,16 +79,21 @@ export function createGradleCommand(
     ...(profile === 'development' ? [] : [':app:createBundleReleaseJsAndAssets', '--rerun']),
     ANDROID_VARIANTS[profile].task,
     ...(releaseEnv ? ['--init-script', RELEASE_SCRIPT_PATH] : []),
+    ...(onWindows ? SHORT_PATHS_ARGS : []),
   ];
   return {
     // Node cannot launch a .bat by itself, it needs cmd.exe. Quoting for cmd.exe is
     // error prone, so every argument here must be a constant of this package.
     // On the other systems, sh avoids depending on the execute permission.
-    ...(hostOs === 'win32'
+    ...(onWindows
       ? { file: 'cmd.exe', args: ['/d', '/s', '/c', '.\\gradlew.bat', ...args] }
       : { file: 'sh', args: ['./gradlew', ...args] }),
     cwd: path.join(projectRoot, 'android'),
-    env: { ...buildEnv(profile, profileEnv), ...releaseEnv },
+    env: {
+      ...buildEnv(profile, profileEnv),
+      ...releaseEnv,
+      ...(onWindows ? { EXPO_LOCAL_BUILD_NATIVE_DIR: nativeBuildDir(projectRoot) } : {}),
+    },
   };
 }
 

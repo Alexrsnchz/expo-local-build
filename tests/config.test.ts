@@ -13,7 +13,7 @@ describe('parseConfig', () => {
     expect(parse({ profiles })()).toEqual({
       platforms: ['android', 'ios'],
       outputDir: 'builds',
-      maxProjectPathLength: 50,
+      maxProjectPathLength: 80,
       profiles: { production: { env: {} } },
     });
   });

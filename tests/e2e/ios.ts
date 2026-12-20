@@ -3,25 +3,31 @@
  *
  * Usage: node tests/e2e/ios.ts <profile> <app folder> <output folder>
  *
- * It is not part of `pnpm test`, because it takes minutes. The workflow in
- * .github/workflows/ios.yml prepares the app and runs it.
+ * The workflow in .github/workflows/ios.yml prepares the app and runs it.
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { stripVTControlCharacters } from 'node:util';
 
-const [profile = '', appFolder = '', outputFolder = ''] = process.argv.slice(2);
-const inApp = (...parts: string[]) => path.join(appFolder, ...parts);
+import {
+  check,
+  findBuild,
+  MARKER,
+  METRO_PORT,
+  outputFolder,
+  prepareApp,
+  profile,
+  readAppJson,
+  runCli,
+  runTest,
+  startMetro,
+  VERSION,
+} from './shared.ts';
 
 const BUNDLE_ID = 'com.example.elbtest';
-const MARKER = `marker-${profile}`;
 const MARKER_PORT = 8099;
-const METRO_PORT = 8081;
-const VERSION = { name: '1.0.0', buildNumber: '41' };
 
 /** The app tells this script that its JavaScript runs, and with which variables. */
 const APP = `import { useEffect } from 'react';
@@ -42,65 +48,6 @@ export default function App() {
 }
 `;
 
-interface AppJson {
-  expo: { version: string; ios?: { bundleIdentifier?: string; buildNumber?: string } };
-}
-const readAppJson = () => JSON.parse(readFileSync(inApp('app.json'), 'utf8')) as AppJson;
-
-function prepareApp(): void {
-  const app = readAppJson();
-  app.expo.version = VERSION.name;
-  app.expo.ios = {
-    ...app.expo.ios,
-    bundleIdentifier: BUNDLE_ID,
-    buildNumber: VERSION.buildNumber,
-  };
-  writeFileSync(inApp('app.json'), JSON.stringify(app, null, 2));
-  writeFileSync(inApp('App.tsx'), APP);
-
-  const env = { EXPO_PUBLIC_MARKER: MARKER };
-  const settings = profile === 'production' ? { env } : { env, targets: ['emulator'] };
-  const config = { platforms: ['ios'], profiles: { [profile]: settings } };
-  writeFileSync(inApp('expo-local-build.config.json'), JSON.stringify(config, null, 2));
-}
-
-/** Everything the CLI printed, to show the end of it when a check fails. */
-let cliOutput = '';
-
-/** Runs the installed CLI and answers its questions. Returns the exit code and the output. */
-async function runCli(env: Record<string, string>): Promise<{ code: number; output: string }> {
-  const cli = inApp('node_modules', '@alexrsnchz', 'expo-local-build', 'dist', 'cli.js');
-  // The CLI asks for a terminal, and there is none here. This makes it accept a pipe.
-  const terminal =
-    'data:text/javascript,process.stdin.isTTY=true;process.stdin.setRawMode=()=>process.stdin';
-  const child = spawn(process.execPath, ['--import', terminal, cli], {
-    cwd: appFolder,
-    env: { ...process.env, ...env },
-  });
-
-  let output = '';
-  for (const stream of [child.stdout, child.stderr]) {
-    stream.setEncoding('utf8').on('data', (chunk: string) => {
-      output += chunk;
-      process.stdout.write(chunk);
-      // Only a question that waits for an answer shows the help for the arrows.
-      if (!chunk.includes('navigate')) return;
-      // The first option is always right, except to check that the version is raised.
-      child.stdin.write(chunk.includes('Which version') ? '\u001B[B\r' : '\r');
-    });
-  }
-  const [code] = (await once(child, 'exit')) as [number | null];
-  // Tools of Xcode that stay in the background can keep the pipes open.
-  await Promise.race([once(child, 'close'), sleep(5000)]);
-  cliOutput = stripVTControlCharacters(output);
-  return { code: code ?? 1, output: cliOutput };
-}
-
-function check(condition: boolean, message: string): void {
-  if (!condition) throw new Error(`This is not true: ${message}`);
-  console.log(`✔ ${message}`);
-}
-
 /** Waits until the app makes its request. Returns the variable that it contains. */
 async function waitForApp(): Promise<string> {
   const server = createServer();
@@ -120,31 +67,12 @@ async function waitForApp(): Promise<string> {
   }
 }
 
-async function startMetro(): Promise<void> {
-  const cli = inApp('node_modules', 'expo', 'bin', 'cli');
-  spawn(process.execPath, [cli, 'start', '--port', String(METRO_PORT)], {
-    cwd: appFolder,
-    stdio: 'inherit',
-    // In development the variables come from the server, as BUILDS.md explains.
-    env: { ...process.env, CI: '1', EXPO_PUBLIC_MARKER: MARKER },
-  });
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    const status = await fetch(`http://localhost:${String(METRO_PORT)}/status`).catch(() => null);
-    if (status?.ok) return;
-    await sleep(1000);
-  }
-  throw new Error('The development server did not start');
-}
-
 /** development and preview: the app has to be installed and work. */
 async function testInstalledApp(): Promise<void> {
-  const { code, output } = await runCli({});
+  const { code, output } = await runCli();
   check(code === 0, `the CLI finished without errors (exit code ${String(code)})`);
   check(output.includes('Installed on'), 'the CLI installed the app');
-  check(
-    readdirSync(inApp('builds')).some((file) => file.endsWith('.app')),
-    'the .app is in builds/',
-  );
+  findBuild('.app');
 
   const launch = ['simctl', 'launch', 'booted', BUNDLE_ID];
   if (profile === 'development') {
@@ -181,18 +109,8 @@ async function testStoreBuild(): Promise<void> {
   );
 }
 
-let exitCode = 0;
-try {
-  prepareApp();
+await runTest('iOS', async () => {
+  const fields = { bundleIdentifier: BUNDLE_ID, buildNumber: VERSION.buildNumber };
+  prepareApp('ios', fields, APP, 'emulator');
   await (profile === 'production' ? testStoreBuild() : testInstalledApp());
-} catch (error) {
-  const message = error instanceof Error ? error.message : String(error);
-  const lastLines = cliOutput.trimEnd().split('\n').slice(-25).join('\n');
-  // GitHub shows this on the page of the run, above the full log. It has to be a
-  // single line, with the line breaks written as %0A.
-  const text = `${message}\n\n${lastLines}`.replaceAll('%', '%25').replace(/\r?\n/g, '%0A');
-  console.log(`::error title=iOS ${profile}::${text}`);
-  exitCode = 1;
-}
-// Metro and the tools of Xcode would otherwise keep this process waiting.
-process.exit(exitCode);
+});

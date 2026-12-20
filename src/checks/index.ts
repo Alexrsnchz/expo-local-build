@@ -5,8 +5,8 @@ import type { ExpoLocalBuildConfig } from '../config/schema.js';
 import type { BuildSelection } from '../config/types.js';
 import { detectPackageManager } from '../utils/package-manager.js';
 import { captureCommand } from '../utils/process.js';
-import { findExpoCli } from '../utils/tools.js';
-import { dependenciesCheck, keystoreCheck, keystoreFileCheck } from './project.js';
+import { findExpoCli, hasDevClient } from '../utils/tools.js';
+import { dependenciesCheck, devClientCheck, keystoreCheck, keystoreFileCheck } from './project.js';
 import {
   adbCheck,
   androidLicensesCheck,
@@ -18,18 +18,14 @@ import {
   xcodeCheck,
 } from './tools.js';
 import type { Check, CheckContext, CheckReport } from './types.js';
-import {
-  gitLongPathsCheck,
-  pnpmLayoutCheck,
-  projectPathCheck,
-  windowsLongPathsCheck,
-} from './windows.js';
+import { pnpmLayoutCheck, projectPathCheck } from './windows.js';
 
 /** Every check, in the order in which they are reported. */
 const checks: readonly Check[] = [
   iosHostCheck,
   nodeCheck,
   dependenciesCheck,
+  devClientCheck,
   xcodeCheck,
   cocoapodsCheck,
   javaCheck,
@@ -38,8 +34,6 @@ const checks: readonly Check[] = [
   adbCheck,
   keystoreCheck,
   keystoreFileCheck,
-  windowsLongPathsCheck,
-  gitLongPathsCheck,
   projectPathCheck,
   pnpmLayoutCheck,
 ];
@@ -60,6 +54,7 @@ export async function createCheckContext(
     signingEnv: await loadSigningEnv(projectRoot, process.env),
     packageManager: await detectPackageManager(projectRoot),
     expoCli: findExpoCli(projectRoot),
+    hasDevClient: hasDevClient(projectRoot),
     run: captureCommand,
     exists: (file) =>
       access(file).then(

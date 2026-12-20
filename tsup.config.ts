@@ -12,8 +12,6 @@ export default defineConfig({
   target: 'node22',
   platform: 'node',
   clean: true,
-  // Readable stack traces in bug reports matter more than a few saved KB.
-  sourcemap: true,
   // This is a CLI, not a library: nobody imports it, so no .d.ts files.
   dts: false,
   // Generated on every build, so the published schema always matches the zod one.

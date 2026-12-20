@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -16,6 +17,7 @@ import {
   RELEASE_INIT_SCRIPT,
   RELEASE_SCRIPT_PATH,
 } from '../src/build/release-script.js';
+import { nativeBuildDir, SHORT_PATHS_ARGS, withShortPaths } from '../src/build/short-paths.js';
 import { KEYSTORE_FILE_NAME, loadSigningEnv, readKeystore } from '../src/build/signing.js';
 import { parseConfig } from '../src/config/load.js';
 
@@ -38,7 +40,7 @@ describe('createGradleCommand', () => {
   });
 
   it('goes through cmd.exe on Windows', () => {
-    const { file, args } = createGradleCommand(
+    const { file, args, env } = createGradleCommand(
       'C:\\dev\\a & b',
       'preview',
       { API: 'a & b' },
@@ -55,7 +57,9 @@ describe('createGradleCommand', () => {
       '--no-daemon',
       ...FRESH_BUNDLE,
       ':app:assembleRelease',
+      ...SHORT_PATHS_ARGS,
     ]);
+    expect(env?.EXPO_LOCAL_BUILD_NATIVE_DIR).toBe(nativeBuildDir('C:\\dev\\a & b'));
   });
 
   it('signs production without showing the secrets in the arguments', () => {
@@ -74,10 +78,68 @@ describe('createPrebuildCommand', () => {
   it('runs the Expo CLI of the project with Node', () => {
     expect(createPrebuildCommand('/app', '/app/cli', 'android', 'preview', { API: 'x' })).toEqual({
       file: process.execPath,
-      args: ['/app/cli', 'prebuild', '--platform', 'android', '--no-install'],
+      args: ['/app/cli', 'prebuild', '--platform', 'android', '--clean', '--no-install'],
       cwd: '/app',
-      env: { API: 'x', NODE_ENV: 'production' },
+      env: { API: 'x', NODE_ENV: 'production', EXPO_NO_GIT_STATUS: '1' },
     });
+  });
+});
+
+describe('withShortPaths', () => {
+  let root: string;
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'elb-'));
+  });
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+    await rm(nativeBuildDir(root), { recursive: true, force: true });
+  });
+
+  const script = () => path.join(root, 'android', SHORT_PATHS_ARGS[1]);
+  /** A build that leaves native files, as Gradle does. */
+  const build = async () => {
+    expect(existsSync(script())).toBe(true);
+    expect(existsSync(nativeBuildDir(root))).toBe(false);
+    await mkdir(path.join(nativeBuildDir(root), '0'), { recursive: true });
+  };
+
+  it('writes the script and deletes the native files at the end', async () => {
+    await mkdir(nativeBuildDir(root));
+    await withShortPaths(root, build, 'win32');
+    expect(existsSync(nativeBuildDir(root))).toBe(false);
+  });
+
+  it('also deletes them when the build fails, and keeps its error', async () => {
+    const failure = async () => {
+      await build();
+      throw new Error('Gradle failed');
+    };
+    await expect(withShortPaths(root, failure, 'win32')).rejects.toThrow('Gradle failed');
+    expect(existsSync(nativeBuildDir(root))).toBe(false);
+  });
+
+  it('only runs the build on other systems', async () => {
+    await withShortPaths(root, () => Promise.resolve(), 'linux');
+    expect(existsSync(script())).toBe(false);
+  });
+
+  it.each([
+    ['a normal user', 'C:\\Users\\Alex', /^C:\\Users\\Alex\\\.elb-[0-9a-f]{4}$/],
+    ['the longest name', `C:\\Users\\${'a'.repeat(20)}`, /^C:\\Users\\a{20}\\\.elb-/],
+    ['accents', 'C:\\Users\\José', /^C:\\ProgramData\\\.elb-/],
+    ['spaces', 'C:\\Users\\Ana Ruiz', /^C:\\ProgramData\\\.elb-/],
+    ['a very long folder', `C:\\Users\\${'a'.repeat(21)}`, /^C:\\ProgramData\\\.elb-/],
+    ['a network folder', '\\\\server\\ana', /^C:\\ProgramData\\\.elb-/],
+  ])('uses a folder that works with %s', (_case, homeDir, expected) => {
+    const folder = nativeBuildDir('C:\\dev\\app', homeDir, 'C:\\ProgramData');
+    expect(folder).toMatch(expected);
+    // 42 is the longest folder in which CMake can shorten every name, and the number of
+    // the module takes up to three of them.
+    expect(folder.length + 3).toBeLessThanOrEqual(42);
+  });
+
+  it('gives each project its own folder', () => {
+    expect(nativeBuildDir('C:\\dev\\a')).not.toBe(nativeBuildDir('C:\\dev\\b'));
   });
 });
 

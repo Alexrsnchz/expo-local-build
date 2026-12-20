@@ -21,6 +21,8 @@ export interface CheckContext {
   packageManager: PackageManager | undefined;
   /** Path of the Expo CLI of the project, when its dependencies are installed. */
   expoCli: string | undefined;
+  /** Whether the project has the expo-dev-client package. */
+  hasDevClient: boolean;
   run: (command: Command) => Promise<CommandOutput>;
   exists: (file: string) => Promise<boolean>;
 }

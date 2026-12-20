@@ -76,7 +76,7 @@ To try a build on a physical Android device, choose between installing it by USB
 
 ## What has been tested
 
-Everything below was done with a small Expo 58 project. Projects with many native libraries have not been tested.
+Everything below was done with a small Expo 58 project. With the usual native libraries, such as `react-native-reanimated` and `react-native-gesture-handler`, the three Android profiles have been built on Windows, but not opened on a device yet.
 
 ### Android: on real devices
 
@@ -132,15 +132,16 @@ That code is written and follows the tools of Apple, but it may fail. If you try
 
 ## Troubleshooting
 
-**On Windows, the build fails with "Filename longer than 260 characters" or an error of ninja.** Windows limits the length of paths, and the native build repeats the path of the project inside its own. Keep the project in a short path, such as `C:\dev\my-app`: up to 50 characters is a good limit.
+**On Windows, the build fails with "Filename longer than 260 characters" or an error of ninja.** Windows limits the length of paths. The CLI already builds the native part in a short folder, but the files of `node_modules` stay in the project:
 
-**On Windows with pnpm, the build fails with "manifest 'build.ninja' still dirty".** It is the same limit: by default, pnpm adds long folder names to every package. Put this in `pnpm-workspace.yaml` and run `pnpm install`:
+- Keep the project in a short path, such as `C:\dev\my-app`. Up to 80 characters is a good limit.
+- With pnpm, every package has a long folder name by default. Put this in `pnpm-workspace.yaml` and run `pnpm install`:
 
-```yaml
-nodeLinker: hoisted
-```
+  ```yaml
+  nodeLinker: hoisted
+  ```
 
-Older versions of pnpm read it from `.npmrc`, as `node-linker=hoisted`. pnpm 12 ignores it there.
+  Older versions of pnpm read it from `.npmrc`, as `node-linker=hoisted`. pnpm 12 ignores it there.
 
 **The Android build fails with "Metaspace" or "Java heap space".** Gradle ran out of memory, which can happen in projects with many native libraries. Give it more in the `.gradle/gradle.properties` file of your user folder, which wins over the one of the project:
 
@@ -182,11 +183,14 @@ To try your changes in an app, run this in the app, and `pnpm dev` here:
 pnpm link C:/path/to/expo-local-build
 ```
 
-The `iOS` workflow builds and opens a real app on a Mac of GitHub. It takes a while, so it only runs by hand, from the Actions tab.
+Two workflows install the package in a new app and build its three profiles on the machines of GitHub. They take a while, so they only run by hand, from the Actions tab:
+
+- `Android`: on Linux, where it also opens the app in an emulator, and on a Mac.
+- `iOS`: on a Mac, where it also opens the app in the simulator.
 
 ### Releasing
 
-1. Run the `iOS` workflow if anything about iOS has changed.
+1. Run the `Android` and `iOS` workflows if anything about the builds has changed.
 2. See what the package will contain: `npm pack --dry-run`.
 3. Raise the version: `npm version patch`, `minor` or `major`. It creates a commit and a tag.
 4. Push both: `git push --follow-tags`.

@@ -8,6 +8,7 @@ import type { ReleaseVersion } from '../version/app-json.js';
 import { ANDROID_VARIANTS, createGradleCommand, type Env } from './commands.js';
 import { findArtifact, prepareNativeProject, runStep } from './native-project.js';
 import { createVersionEnv, RELEASE_INIT_SCRIPT, RELEASE_SCRIPT_PATH } from './release-script.js';
+import { withShortPaths } from './short-paths.js';
 import { loadSigningEnv, readKeystore } from './signing.js';
 
 /**
@@ -26,9 +27,8 @@ export async function buildAndroid(
   const releaseEnv = version && (await prepareRelease(projectRoot, version));
 
   logger.info('\nBuilding with Gradle. The first time takes several minutes...');
-  await runStep(
-    createGradleCommand(projectRoot, profile, profileEnv, releaseEnv),
-    'The Gradle build',
+  await withShortPaths(projectRoot, () =>
+    runStep(createGradleCommand(projectRoot, profile, profileEnv, releaseEnv), 'The Gradle build'),
   );
 
   const { outputDir, extension } = ANDROID_VARIANTS[profile];

@@ -28,12 +28,12 @@ export async function buildWithNewVersion<T>(
   };
 
   logger.info(`\nBuilding version ${version.name} (${String(version.buildNumber)})`);
-  await writeAppVersion(projectRoot, platform, version);
+  const restore = await writeAppVersion(projectRoot, platform, version);
   let result: T;
   try {
     result = await build(version);
   } catch (error) {
-    await writeAppVersion(projectRoot, platform, current);
+    await restore();
     throw error;
   }
   logger.info('\nThe new version is saved in app.json. Remember to commit it.');

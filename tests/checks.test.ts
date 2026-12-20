@@ -18,8 +18,7 @@ const HEALTHY: Responses = {
   javac: { stdout: 'javac 17.0.12\n' },
   adb: {},
   keytool: {},
-  reg: { stdout: '    LongPathsEnabled    REG_DWORD    0x1\r\n' },
-  git: { stdout: 'true\n' },
+  git: {},
 };
 const NOT_FOUND = { exitCode: 127 };
 const PRODUCTION = { profile: 'production', platform: 'android' } as const;
@@ -41,6 +40,7 @@ async function check({ programs, ...overrides }: Machine = {}) {
     signingEnv: KEYSTORE_ENV,
     packageManager: 'pnpm',
     expoCli: 'cli',
+    hasDevClient: true,
     run: ({ file }) => {
       const response = responses[path.basename(file, '.exe')] ?? NOT_FOUND;
       return Promise.resolve({ exitCode: 0, stdout: '', stderr: '', ...response });
@@ -54,12 +54,7 @@ async function check({ programs, ...overrides }: Machine = {}) {
   >;
 }
 
-const WINDOWS_CHECKS = [
-  'Windows long paths',
-  'Git long paths',
-  'Project path length',
-  'pnpm layout',
-];
+const WINDOWS_CHECKS = ['Project path length', 'pnpm layout'];
 
 describe('runChecks', () => {
   it('passes on a healthy Windows machine', async () => {
@@ -169,6 +164,23 @@ describe('runChecks', () => {
     expect(await onAndroid('file')).not.toHaveProperty('adb');
   });
 
+  it('warns when a development build has no development client', async () => {
+    const development = {
+      selection: { profile: 'development', platform: 'android', target: 'emulator' },
+      hasDevClient: false,
+    } as const;
+    expect((await check(development))['Development client']).toEqual({
+      status: 'warning',
+      problem: expect.stringContaining('expo-dev-client') as string,
+      fix: 'run: pnpm exec expo install expo-dev-client',
+    });
+    expect(
+      (await check({ ...development, hasDevClient: true }))['Development client']?.status,
+    ).toBe('ok');
+    // The other profiles carry their JavaScript, so they never need it.
+    expect(await check({ hasDevClient: false })).not.toHaveProperty('Development client');
+  });
+
   it('checks the layout of pnpm only where it matters', async () => {
     expect(await check({ packageManager: 'npm' })).not.toHaveProperty('pnpm layout');
     expect(await check({ hostOs: 'linux' })).not.toHaveProperty('pnpm layout');
@@ -188,7 +200,6 @@ describe('runChecks', () => {
 
   it('only warns about long paths', async () => {
     const results = await check({
-      programs: { reg: { stdout: 'LongPathsEnabled REG_DWORD 0x0' }, git: { exitCode: 1 } },
       maxProjectPathLength: 5,
       expoCli: 'C:\\a\\node_modules\\.pnpm\\expo@58.0.0_hash\\node_modules\\expo\\bin\\cli',
     });

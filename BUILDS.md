@@ -18,7 +18,7 @@ Every possible field:
   "$schema": "./node_modules/@alexrsnchz/expo-local-build/schema.json",
   "platforms": ["android", "ios"],
   "outputDir": "builds",
-  "maxProjectPathLength": 50,
+  "maxProjectPathLength": 80,
   "profiles": {
     "development": { "targets": ["emulator", "device"], "env": {} },
     "preview": {
@@ -36,13 +36,13 @@ Every possible field:
 
 ### Top level
 
-| Field                  | Type                          | Default      | What it does                                                                                                                                                                    |
-| ---------------------- | ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `$schema`              | string                        | none         | Location of the JSON Schema, which gives autocompletion in the editor. The CLI ignores it.                                                                                      |
-| `platforms`            | array of `"android"`, `"ios"` | both         | Platforms offered when choosing a build. At least one.                                                                                                                          |
-| `outputDir`            | string                        | `"builds"`   | Folder for the finished builds, relative to the project root.                                                                                                                   |
-| `maxProjectPathLength` | positive integer              | `50`         | Windows only. Shows a warning when the project path has more characters. It never stops the build. An empty project already fails over 54, and native libraries can lower that. |
-| `profiles`             | object                        | **required** | Builds this project offers. At least one. Profiles left out are not offered.                                                                                                    |
+| Field                  | Type                          | Default      | What it does                                                                                                                                                 |
+| ---------------------- | ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `$schema`              | string                        | none         | Location of the JSON Schema, which gives autocompletion in the editor. The CLI ignores it.                                                                   |
+| `platforms`            | array of `"android"`, `"ios"` | both         | Platforms offered when choosing a build. At least one.                                                                                                       |
+| `outputDir`            | string                        | `"builds"`   | Folder for the finished builds, relative to the project root.                                                                                                |
+| `maxProjectPathLength` | positive integer              | `80`         | Windows only. Shows a warning when the project path has more characters. It never stops the build. With 80, a project with the usual native libraries works. |
+| `profiles`             | object                        | **required** | Builds this project offers. At least one. Profiles left out are not offered.                                                                                 |
 
 ### `profiles`
 
@@ -88,6 +88,8 @@ Environment variables for the builds of that profile, as names with a text value
 Expo uses `NODE_ENV` to choose the `.env` files. `development` needs the `expo-dev-client` package to work as a development client.
 
 The result is copied to `outputDir`, named after the profile, the platform and the local time, for example `builds/preview-android_2026-01-31_09h05m00s.apk`. Production builds also have the version and the build number: `builds/production-android_v1.2.0_build7_2026-01-31_09h05m00s.aab`. Old builds are never deleted. Add the folder to `.gitignore`.
+
+On Windows, a path cannot have more than 260 characters, and the native part of the build would go over that inside the project. So the CLI puts it in a short folder, such as `C:\Users\Ana\.elb-1a2b`, and deletes it when the build ends. If the name of your user has accents or spaces, the folder is in `C:\ProgramData`.
 
 ## What each profile builds on iOS
 

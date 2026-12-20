@@ -6,6 +6,7 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import type { Platform } from '../config/types.js';
 import { CliError } from '../utils/errors.js';
@@ -35,15 +36,29 @@ export async function readAppVersion(projectRoot: string, platform: Platform): P
   return parseAppVersion(await readAppJson(projectRoot), platform);
 }
 
-/** Saves the version of the app, and leaves the rest of app.json as it is. */
+/**
+ * Saves the version of the app, and leaves the rest of app.json as it is. Returns a
+ * function that puts the previous one back.
+ */
 export async function writeAppVersion(
   projectRoot: string,
   platform: Platform,
   version: AppVersion,
-): Promise<void> {
-  // Read again instead of reusing the first text: prebuild can also edit the file.
-  const text = await readAppJson(projectRoot);
-  await writeFile(path.join(projectRoot, 'app.json'), updateAppVersion(text, platform, version));
+): Promise<() => Promise<void>> {
+  const file = path.join(projectRoot, 'app.json');
+  const before = await readAppJson(projectRoot);
+  const after = updateAppVersion(before, platform, version);
+  await writeFile(file, after);
+  return async () => {
+    const current = await readAppJson(projectRoot);
+    // prebuild, or the user, can also edit the file during the build. Then only the
+    // version goes back.
+    const restored =
+      current === after
+        ? before
+        : updateAppVersion(current, platform, parseAppVersion(before, platform));
+    await writeFile(file, restored);
+  };
 }
 
 async function readAppJson(projectRoot: string): Promise<string> {
@@ -86,6 +101,9 @@ export function parseAppVersion(text: string, platform: Platform): AppVersion {
 export function updateAppVersion(text: string, platform: Platform, version: AppVersion): string {
   const { json, expo } = parseAppJson(text);
   versionHolder(expo, platform).version = version.name;
+  // Only these values change in the text: writing the whole object again would also
+  // change how the lists and the lines are written, and fill the commit with noise.
+  const withName = editText(text, valuePattern('version'), version.name, json);
 
   const field = BUILD_NUMBER_FIELDS[platform];
   const section = isObject(expo[platform]) ? expo[platform] : {};
@@ -96,11 +114,37 @@ export function updateAppVersion(text: string, platform: Platform, version: AppV
     section[field] = platform === 'ios' ? String(version.buildNumber) : version.buildNumber;
   }
   expo[platform] = section;
+  const edited = withName && editText(withName, valuePattern(field), section[field], json);
+  if (edited) return edited;
 
+  // The counter is not in the file yet, so there is nothing to replace.
   const indent = /^[ \t]+(?=")/m.exec(text)?.[0] ?? '  ';
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const ending = /\s*$/.exec(text)?.[0] ?? '';
   return JSON.stringify(json, null, indent).replaceAll('\n', eol) + ending;
+}
+
+/** Finds a field with a text or a number. The first group is all that goes before the value. */
+const valuePattern = (field: string): RegExp =>
+  new RegExp(`("${field}"\\s*:\\s*)(?:"(?:[^"\\\\]|\\\\.)*"|\\d+)`, 'g');
+
+/**
+ * Replaces one value. The same field can be in other places, such as the options of a
+ * plugin, so the right match is the one that leaves the file with the expected content.
+ */
+function editText(
+  text: string,
+  pattern: RegExp,
+  value: unknown,
+  expected: JsonObject,
+): string | undefined {
+  for (const match of text.matchAll(pattern)) {
+    const [whole, start = ''] = match;
+    const end = match.index + whole.length;
+    const edited = text.slice(0, match.index) + start + JSON.stringify(value) + text.slice(end);
+    if (isDeepStrictEqual(parseAppJson(edited).json, expected)) return edited;
+  }
+  return undefined;
 }
 
 /** Where the version is. Expo gives priority to the one of the platform, if it exists. */

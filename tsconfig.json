@@ -13,6 +13,8 @@
     "moduleResolution": "NodeNext",
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
+    // Node runs the tests/e2e files as they are, so they import each other by real name.
+    "allowImportingTsExtensions": true,
 
     // "strict" plus the checks it leaves out.
     "strict": true,
