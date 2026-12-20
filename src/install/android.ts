@@ -1,7 +1,7 @@
 import type { Target } from '../config/types.js';
 import { promptForDevice } from '../prompts/device.js';
 import { CliError } from '../utils/errors.js';
-import { captureCommand, runInteractive } from '../utils/process.js';
+import { captureCommand, formatCommand, runInteractive } from '../utils/process.js';
 import { resolveAdb } from '../utils/tools.js';
 
 export interface AdbDevice {
@@ -24,7 +24,10 @@ export async function installOnAndroid(artifactPath: string, target: Target): Pr
   const installArgs = ['install', '-r', artifactPath];
   const serials = findReadyDevices(parseDevices(stdout), target, formatCommand(adb, installArgs));
   const [first] = serials;
-  const serial = serials.length === 1 && first ? first : await promptForDevice(serials);
+  const serial =
+    serials.length === 1 && first
+      ? first
+      : await promptForDevice(serials.map((value) => ({ value, name: value })));
 
   const args = ['-s', serial, ...installArgs];
   const installExitCode = await runInteractive({ file: adb, args });
@@ -38,23 +41,6 @@ export async function installOnAndroid(artifactPath: string, target: Target): Pr
         `To try again without building, run: ${formatCommand(adb, args)}`,
     );
   }
-}
-
-/**
- * Writes a command for the user to copy.
- *
- * Quotes are added only when needed, because PowerShell requires "&" before a
- * quoted program and cmd.exe rejects it.
- */
-export function formatCommand(
-  file: string,
-  args: readonly string[],
-  hostOs: NodeJS.Platform = process.platform,
-): string {
-  const quote = (text: string): string => (/^[\w:\\/.-]+$/.test(text) ? text : `"${text}"`);
-  const program = quote(file);
-  const prefix = hostOs === 'win32' && program !== file ? '& ' : '';
-  return `${prefix}${[program, ...args.map(quote)].join(' ')}`;
 }
 
 /** Reads the output of `adb devices`: one "serial<TAB>state" line per device. */

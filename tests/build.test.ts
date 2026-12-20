@@ -5,12 +5,12 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { needsPrebuild, pickArtifact } from '../src/build/android.js';
 import {
   createArtifactPath,
   createGradleCommand,
   createPrebuildCommand,
 } from '../src/build/commands.js';
+import { needsPrebuild, pickArtifact } from '../src/build/native-project.js';
 import {
   createVersionEnv,
   RELEASE_INIT_SCRIPT,
@@ -70,7 +70,7 @@ describe('createGradleCommand', () => {
 
 describe('createPrebuildCommand', () => {
   it('runs the Expo CLI of the project with Node', () => {
-    expect(createPrebuildCommand('/app', '/app/cli', 'preview', { API: 'x' })).toEqual({
+    expect(createPrebuildCommand('/app', '/app/cli', 'android', 'preview', { API: 'x' })).toEqual({
       file: process.execPath,
       args: ['/app/cli', 'prebuild', '--platform', 'android', '--no-install'],
       cwd: '/app',
@@ -83,6 +83,8 @@ describe('createArtifactPath', () => {
   it.each([
     [{ profile: 'preview', platform: 'android', target: 'device' }, 'preview-android', '.apk'],
     [{ profile: 'production', platform: 'android' }, 'production-android', '.aab'],
+    [{ profile: 'preview', platform: 'ios', target: 'device' }, 'preview-ios', '.app'],
+    [{ profile: 'production', platform: 'ios' }, 'production-ios', '.ipa'],
   ] as const)('names the file after the build and the local time', (selection, name, extension) => {
     const now = new Date(2026, 0, 31, 9, 5, 0);
     expect(createArtifactPath('/app', config, selection, now)).toBe(
@@ -111,20 +113,20 @@ describe('needsPrebuild', () => {
   afterEach(() => rm(root, { recursive: true, force: true }));
 
   it('generates android/ when it does not exist', async () => {
-    expect(await needsPrebuild(root)).toBe(true);
+    expect(await needsPrebuild(root, 'android')).toBe(true);
   });
 
   it('regenerates android/ only when Git ignores it', async () => {
     execFileSync('git', ['init', '--quiet'], { cwd: root });
     await mkdir(path.join(root, 'android'));
-    expect(await needsPrebuild(root)).toBe(false);
+    expect(await needsPrebuild(root, 'android')).toBe(false);
     await writeFile(path.join(root, '.gitignore'), '/android\n');
-    expect(await needsPrebuild(root)).toBe(true);
+    expect(await needsPrebuild(root, 'android')).toBe(true);
   });
 
   it('leaves android/ alone outside a Git repository', async () => {
     await mkdir(path.join(root, 'android'));
-    expect(await needsPrebuild(root)).toBe(false);
+    expect(await needsPrebuild(root, 'android')).toBe(false);
   });
 });
 

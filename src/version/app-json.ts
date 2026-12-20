@@ -61,7 +61,7 @@ async function readAppJson(projectRoot: string): Promise<string> {
 /** Validates the content of app.json. Separate from reading it to ease testing. */
 export function parseAppVersion(text: string, platform: Platform): AppVersion {
   const { expo } = parseAppJson(text);
-  const { version } = expo;
+  const { version } = versionHolder(expo, platform);
   if (typeof version !== 'string' || !version) {
     throw new CliError('app.json needs the version of the app in expo.version, such as "1.0.0".');
   }
@@ -85,7 +85,7 @@ export function parseAppVersion(text: string, platform: Platform): AppVersion {
 /** Returns the text of app.json with another version, in the format it already had. */
 export function updateAppVersion(text: string, platform: Platform, version: AppVersion): string {
   const { json, expo } = parseAppJson(text);
-  expo.version = version.name;
+  versionHolder(expo, platform).version = version.name;
 
   const field = BUILD_NUMBER_FIELDS[platform];
   const section = isObject(expo[platform]) ? expo[platform] : {};
@@ -101,6 +101,12 @@ export function updateAppVersion(text: string, platform: Platform, version: AppV
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const ending = /\s*$/.exec(text)?.[0] ?? '';
   return JSON.stringify(json, null, indent).replaceAll('\n', eol) + ending;
+}
+
+/** Where the version is. Expo gives priority to the one of the platform, if it exists. */
+function versionHolder(expo: JsonObject, platform: Platform): JsonObject {
+  const section = expo[platform];
+  return isObject(section) && section.version !== undefined ? section : expo;
 }
 
 function parseAppJson(text: string): { json: JsonObject; expo: JsonObject } {

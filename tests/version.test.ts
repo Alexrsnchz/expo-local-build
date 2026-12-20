@@ -24,6 +24,15 @@ describe('parseAppVersion', () => {
     expect(parseAppVersion(text, 'ios')).toEqual({ name: '1.2.0', buildNumber: 9 });
   });
 
+  it('gives priority to the version of the platform, as Expo does', () => {
+    const text = appJson({ version: '1.0.0', ios: { version: '2.0.0', buildNumber: '3' } });
+    expect(parseAppVersion(text, 'ios').name).toBe('2.0.0');
+    const updated = updateAppVersion(text, 'ios', { name: '2.1.0', buildNumber: 4 });
+    expect(updated).toBe(
+      appJson({ version: '1.0.0', ios: { version: '2.1.0', buildNumber: '4' } }),
+    );
+  });
+
   it('accepts an app without a counter', () => {
     expect(parseAppVersion(appJson({ version: '1.0.0' }), 'android').buildNumber).toBeUndefined();
   });

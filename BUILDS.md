@@ -6,7 +6,7 @@ Reference for `expo-local-build.config.json`, the file that lives in the root of
 
 ## Principles
 
-- **Nothing secret and nothing specific to one machine.** The keystore has [its own file](#signing-production-builds), which Git ignores, and the paths of the tools are read from [environment variables](#environment-variables). This way the config can be committed and shared.
+- **Nothing secret and nothing specific to one machine.** The keystore has [its own file](#signing-production-builds-on-android), which Git ignores, and the paths of the tools are read from [environment variables](#environment-variables). This way the config can be committed and shared.
 - **Mistakes are reported.** Unknown or misspelled fields are errors, not ignored.
 
 ## Full structure
@@ -46,11 +46,11 @@ Every possible field:
 
 ### `profiles`
 
-| Field         | Type                            | Default     | What it does                                                                                                           |
-| ------------- | ------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `development` | object with `targets` and `env` | not offered | Development client, to work on the app with a local server.                                                            |
-| `preview`     | object with `targets` and `env` | not offered | Build to try the app before releasing it.                                                                              |
-| `production`  | object with `env`               | not offered | Build for a store, signed with your [keystore](#signing-production-builds). Write it as `{}` when it has no variables. |
+| Field         | Type                            | Default     | What it does                                                                                                                      |
+| ------------- | ------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `development` | object with `targets` and `env` | not offered | Development client, to work on the app with a local server.                                                                       |
+| `preview`     | object with `targets` and `env` | not offered | Build to try the app before releasing it.                                                                                         |
+| `production`  | object with `env`               | not offered | Build for a store, signed with your [keystore](#signing-production-builds-on-android). Write it as `{}` when it has no variables. |
 
 ### `targets`
 
@@ -59,7 +59,7 @@ Used by `development` and `preview`. Array of `"emulator"`, `"device"` or both, 
 - `"emulator"`: an Android emulator or an iOS simulator.
 - `"device"`: a physical device. On Android, also the emulators that connect by network, such as Genymotion.
 
-On Android both use the same `.apk`, so the target only decides where it is installed.
+On Android both use the same `.apk`, so the target only decides where it is installed. On iOS they are different builds, so the CLI chooses the simulator or the device before building.
 
 To install on a physical Android device, turn on "USB debugging" in its developer options and accept the request on its screen. Xiaomi devices also need "Install via USB", or they reject the build with `INSTALL_FAILED_USER_RESTRICTED`.
 
@@ -84,10 +84,22 @@ Expo uses `NODE_ENV` to choose the `.env` files. `development` needs the `expo-d
 
 The result is copied to `outputDir`, named after the profile, the platform and the local time, for example `builds/preview-android-2026-01-31-09-05-00.apk`. Old builds are never deleted. Add the folder to `.gitignore`.
 
-### The `android` folder
+## What each profile builds on iOS
 
-- If it does not exist, or Git ignores it, it is considered generated: **each build deletes it and creates it again** with `expo prebuild`, so that it matches your app config.
-- In any other case it is considered yours and is used as it is.
+> This part has never been run on a Mac.
+
+| Profile       | Configuration | Result | Signed with                                    | `NODE_ENV`    |
+| ------------- | ------------- | ------ | ---------------------------------------------- | ------------- |
+| `development` | Debug         | `.app` | your Apple account, only for a physical device | `development` |
+| `preview`     | Release       | `.app` | your Apple account, only for a physical device | `production`  |
+| `production`  | Release       | `.ipa` | your Apple account, for the App Store          | `production`  |
+
+Each build runs `pod install` first.
+
+## The `android` and `ios` folders
+
+- If the folder does not exist, or Git ignores it, it is considered generated: **each build deletes it and creates it again** with `expo prebuild`, so that it matches your app config.
+- In any other case it is considered yours and is used as it is. The exception is `pod install`, which updates the dependencies inside `ios`.
 
 `expo prebuild` can also update the scripts in your `package.json`. That is normal, and you can commit the change.
 
@@ -111,13 +123,15 @@ When the build finishes, commit the change in `app.json`. If it fails, the previ
 
 **If your app is already published, write the last number used before your first build here.** It is in Play Console. EAS usually keeps it on its servers and not in `app.json`, and without it the CLI starts at 1.
 
-The version reaches the build even when the `android` folder is yours. If you use `app.config.js`, keep `app.json` next to it with these fields. Expo passes its content to your function as `config`, so return it without setting another version:
+If the app has `android.version` or `ios.version`, which Expo prefers for that platform, the CLI uses that field instead of `version`.
+
+The version reaches the build even when the `android` folder is yours. When the `ios` folder is yours, its `Info.plist` must use `$(MARKETING_VERSION)` and `$(CURRENT_PROJECT_VERSION)`. The CLI checks it, and stops when the app has another version. If you use `app.config.js`, keep `app.json` next to it with these fields. Expo passes its content to your function as `config`, so return it without setting another version:
 
 ```js
 module.exports = ({ config }) => ({ ...config, name: 'My app' });
 ```
 
-## Signing production builds
+## Signing production builds on Android
 
 A keystore is a file with the key that proves that the updates of your app come from you. Every version has to be signed with the same one.
 
@@ -142,6 +156,20 @@ Keep the single quotes around the password: without them, everything after a `#`
 Git must ignore this file, and the build stops when it does not. The `.gitignore` of new Expo projects already covers it with `.env*.local`, and the keystore with `*.jks`.
 
 The same data can also come from environment variables, for example to avoid having the password in a file. When something is in both places, the file wins. The CLI opens the keystore before building, to find mistakes early.
+
+## Signing on iOS
+
+The CLI does not handle any credentials: Xcode creates the certificates and profiles with your Apple account. Add the account in Xcode > Settings > Accounts, and write your team in `app.json`:
+
+```json
+{
+  "expo": {
+    "ios": { "bundleIdentifier": "com.example.app", "appleTeamId": "ABCDE12345" }
+  }
+}
+```
+
+When the `ios` folder is yours, choose the team in Xcode instead. To publish, upload the `.ipa` with Transporter, a free app from Apple.
 
 ## Environment variables
 

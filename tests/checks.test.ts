@@ -82,6 +82,25 @@ describe('runChecks', () => {
     });
     expect(results.macOS?.status).toBe('error');
     expect(results).not.toHaveProperty('Android SDK');
+    // They cannot be installed here, so asking for them would only confuse.
+    expect(results).not.toHaveProperty('Xcode');
+  });
+
+  it('checks the tools of Apple on a Mac', async () => {
+    const mac = {
+      selection: { profile: 'preview', platform: 'ios', target: 'emulator' },
+      hostOs: 'darwin',
+      programs: { xcodebuild: {}, pod: {} },
+    } as const;
+    const results = await check(mac);
+    expect(Object.keys(results)).toEqual([
+      ...['macOS', 'Node.js', 'Project dependencies', 'Xcode', 'CocoaPods'],
+    ]);
+    expect(Object.values(results).every(({ status }) => status === 'ok')).toBe(true);
+
+    const bare = await check({ ...mac, programs: {} });
+    expect(bare.Xcode?.status).toBe('error');
+    expect(bare.CocoaPods?.status).toBe('error');
   });
 
   const missing = () => Promise.resolve(false);

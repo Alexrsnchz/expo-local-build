@@ -2,7 +2,8 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { findReadyDevices, formatCommand, parseDevices } from '../src/install/android.js';
+import { findReadyDevices, parseDevices } from '../src/install/android.js';
+import { formatCommand } from '../src/utils/process.js';
 import { resolveAdb, resolveJdkTool } from '../src/utils/tools.js';
 
 const OUTPUT = [

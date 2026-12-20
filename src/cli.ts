@@ -10,12 +10,14 @@ import { parseArgs } from 'node:util';
 
 import { buildAndroid } from './build/android.js';
 import { createArtifactPath } from './build/commands.js';
+import { buildIos, buildIosForStore } from './build/ios.js';
 import { createCheckContext, runChecks } from './checks/index.js';
 import { formatReports } from './checks/report.js';
 import { loadConfig } from './config/load.js';
 import { installOnAndroid } from './install/android.js';
+import { chooseIosDevice, installOnIos } from './install/ios.js';
 import { promptForSelection } from './prompts/selection.js';
-import { CliError, NotImplementedError } from './utils/errors.js';
+import { CliError } from './utils/errors.js';
 import { logger } from './utils/logger.js';
 import { buildWithNewVersion } from './version/release.js';
 
@@ -54,21 +56,28 @@ async function main(): Promise<void> {
     throw new CliError('The build cannot start until the problems marked with ✖ are fixed.');
   }
 
-  // TODO(iOS): step 3. Stopping here avoids a long build that cannot be installed.
-  if (selection.platform === 'ios') throw new NotImplementedError('Building for iOS');
-
   const artifactPath = createArtifactPath(projectRoot, config, selection, new Date());
   const profileEnv = config.profiles[selection.profile]?.env ?? {};
   if (selection.profile === 'production') {
     await buildWithNewVersion(projectRoot, selection.platform, (version) =>
-      buildAndroid(projectRoot, selection.profile, profileEnv, artifactPath, version),
+      selection.platform === 'android'
+        ? buildAndroid(projectRoot, selection.profile, profileEnv, artifactPath, version)
+        : buildIosForStore(projectRoot, profileEnv, artifactPath, version),
     );
     logger.info(`Build ready: ${artifactPath}`);
     return;
   }
-  await buildAndroid(projectRoot, selection.profile, profileEnv, artifactPath);
-  logger.info(`\nBuild ready: ${artifactPath}`);
-  await installOnAndroid(artifactPath, selection.target);
+
+  if (selection.platform === 'android') {
+    await buildAndroid(projectRoot, selection.profile, profileEnv, artifactPath);
+    logger.info(`\nBuild ready: ${artifactPath}`);
+    await installOnAndroid(artifactPath, selection.target);
+  } else {
+    const device = await chooseIosDevice(selection.target);
+    await buildIos(projectRoot, selection.profile, profileEnv, artifactPath, device);
+    logger.info(`\nBuild ready: ${artifactPath}`);
+    await installOnIos(artifactPath, device);
+  }
 }
 
 function parseOptions() {

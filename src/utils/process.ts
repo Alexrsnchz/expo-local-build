@@ -87,3 +87,20 @@ export function runInteractive(command: Command): Promise<number> {
 function spawnOptions({ cwd, env }: Command) {
   return { cwd, env: { ...process.env, ...env } };
 }
+
+/**
+ * Writes a command for the user to copy.
+ *
+ * Quotes are added only when needed, because PowerShell requires "&" before a
+ * quoted program and cmd.exe rejects it.
+ */
+export function formatCommand(
+  file: string,
+  args: readonly string[],
+  hostOs: NodeJS.Platform = process.platform,
+): string {
+  const quote = (text: string): string => (/^[\w:\\/.-]+$/.test(text) ? text : `"${text}"`);
+  const program = quote(file);
+  const prefix = hostOs === 'win32' && program !== file ? '& ' : '';
+  return `${prefix}${[program, ...args.map(quote)].join(' ')}`;
+}

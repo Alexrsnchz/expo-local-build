@@ -14,7 +14,6 @@ const onAndroid = ({ selection }: CheckContext): boolean => selection.platform =
 export const iosHostCheck: Check = {
   name: 'macOS',
   appliesTo: ({ selection }) => selection.platform === 'ios',
-  // TODO(iOS): also check Xcode and CocoaPods once on macOS.
   run: ({ hostOs }) =>
     Promise.resolve(
       hostOs === 'darwin'
@@ -25,6 +24,40 @@ export const iosHostCheck: Check = {
             fix: 'run this command on a Mac with Xcode installed.',
           },
     ),
+};
+
+/** On other systems, the check above already says that the build is impossible. */
+const onIosHost = ({ selection, hostOs }: CheckContext): boolean =>
+  selection.platform === 'ios' && hostOs === 'darwin';
+
+export const xcodeCheck: Check = {
+  name: 'Xcode',
+  appliesTo: onIosHost,
+  async run({ run }) {
+    // It also fails when only the command line tools are installed, which cannot
+    // build apps.
+    const { exitCode } = await run({ file: 'xcodebuild', args: ['-version'] });
+    if (exitCode === 0) return { status: 'ok' };
+    return {
+      status: 'error',
+      problem: 'Xcode is not installed, or it is not the active one.',
+      fix: 'install it from the App Store and open it once. If it is already installed, run: sudo xcode-select -s /Applications/Xcode.app',
+    };
+  },
+};
+
+export const cocoapodsCheck: Check = {
+  name: 'CocoaPods',
+  appliesTo: onIosHost,
+  async run({ run }) {
+    const { exitCode } = await run({ file: 'pod', args: ['--version'] });
+    if (exitCode === 0) return { status: 'ok' };
+    return {
+      status: 'error',
+      problem: 'CocoaPods does not work. It installs the native dependencies of iOS.',
+      fix: 'run: brew install cocoapods',
+    };
+  },
 };
 
 export const nodeCheck: Check = {

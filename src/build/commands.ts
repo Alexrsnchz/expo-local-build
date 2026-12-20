@@ -1,11 +1,12 @@
 /**
- * Commands that make up an Android build. They are pure functions, separate from
- * the execution, so the unit tests can cover every case without building.
+ * Commands that make up an Android build, and what iOS shares with them. They are
+ * pure functions, separate from the execution, so the unit tests can cover every
+ * case without building.
  */
 import path from 'node:path';
 
 import type { ExpoLocalBuildConfig } from '../config/schema.js';
-import type { BuildProfile, BuildSelection } from '../config/types.js';
+import type { BuildProfile, BuildSelection, Platform } from '../config/types.js';
 import type { Command } from '../utils/process.js';
 import { RELEASE_SCRIPT_PATH } from './release-script.js';
 
@@ -22,29 +23,31 @@ export const ANDROID_VARIANTS: Record<
 };
 
 /** Environment variables, by name. */
-type Env = Readonly<Record<string, string>>;
+export type Env = Readonly<Record<string, string>>;
 
 /**
  * The variables of the profile, plus NODE_ENV, by which Expo chooses the .env
  * files. `expo run:android` sets the same values, so a project gets the same
  * variables with both.
  */
-const buildEnv = (profile: BuildProfile, profileEnv: Env): Env => ({
+export const buildEnv = (profile: BuildProfile, profileEnv: Env): Env => ({
   ...profileEnv,
   NODE_ENV: profile === 'development' ? 'development' : 'production',
 });
 
-/** Generates android/ from the app config. */
+/** Generates android/ or ios/ from the app config. */
 export function createPrebuildCommand(
   projectRoot: string,
   expoCli: string,
+  platform: Platform,
   profile: BuildProfile,
   profileEnv: Env,
 ): Command {
   return {
     file: process.execPath,
-    // The checks already made sure that the dependencies are installed.
-    args: [expoCli, 'prebuild', '--platform', 'android', '--no-install'],
+    // The checks already made sure that the dependencies are installed. On iOS, the
+    // native ones have a step of their own.
+    args: [expoCli, 'prebuild', '--platform', platform, '--no-install'],
     cwd: projectRoot,
     env: buildEnv(profile, profileEnv),
   };
@@ -88,6 +91,9 @@ export function createArtifactPath(
   // The Swedish format is "2026-01-31 09:05:00": local time that sorts by name.
   // Colons are not allowed in Windows file names.
   const timestamp = now.toLocaleString('sv-SE').replace(/[: ]/g, '-');
-  const name = `${profile}-${platform}-${timestamp}${ANDROID_VARIANTS[profile].extension}`;
+  // The App Store takes an .ipa, and simulators only accept an .app.
+  const iosExtension = profile === 'production' ? '.ipa' : '.app';
+  const extension = platform === 'ios' ? iosExtension : ANDROID_VARIANTS[profile].extension;
+  const name = `${profile}-${platform}-${timestamp}${extension}`;
   return path.resolve(projectRoot, config.outputDir, name);
 }

@@ -7,12 +7,3 @@
 export class CliError extends Error {
   override name = 'CliError';
 }
-
-/** Marks the parts of the skeleton that a later step still has to fill in. */
-export class NotImplementedError extends CliError {
-  override name = 'NotImplementedError';
-
-  constructor(feature: string) {
-    super(`${feature} is not implemented yet.`);
-  }
-}

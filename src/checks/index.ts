@@ -11,9 +11,11 @@ import {
   adbCheck,
   androidLicensesCheck,
   androidSdkCheck,
+  cocoapodsCheck,
   iosHostCheck,
   javaCheck,
   nodeCheck,
+  xcodeCheck,
 } from './tools.js';
 import type { Check, CheckContext, CheckReport } from './types.js';
 import { gitLongPathsCheck, projectPathCheck, windowsLongPathsCheck } from './windows.js';
@@ -23,6 +25,8 @@ const checks: readonly Check[] = [
   iosHostCheck,
   nodeCheck,
   dependenciesCheck,
+  xcodeCheck,
+  cocoapodsCheck,
   javaCheck,
   androidSdkCheck,
   androidLicensesCheck,

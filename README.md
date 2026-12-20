@@ -2,11 +2,11 @@
 
 Interactive CLI that builds React Native + Expo apps on your own machine, without the EAS queue, an EAS project or an Expo account.
 
-> **Work in progress.** Android works, tested on Windows with an empty Expo 58 project. iOS is not implemented. The package is not published on npm.
+> **Work in progress.** Android works, tested on Windows with an empty Expo 58 project. iOS is written but **has never been run on a Mac**, so expect problems. The package is not published on npm.
 
 ## What it does
 
-Run `expo-local-build` in the root of your Expo project. It asks for a profile, a platform and a target, checks that your machine has what the build needs, builds the app with Gradle, and installs it with `adb`.
+Run `expo-local-build` in the root of your Expo project. It asks for a profile, a platform and a target, checks that your machine has what the build needs, builds the app with Gradle or Xcode, and installs it.
 
 | Profile       | Result                                       | Installed |
 | ------------- | -------------------------------------------- | --------- |
@@ -16,17 +16,22 @@ Run `expo-local-build` in the root of your Expo project. It asks for a profile, 
 
 ## Where builds can run
 
-| Your system | Android | iOS     |
-| ----------- | ------- | ------- |
-| Windows     | Yes     | No      |
-| macOS       | Yes     | Planned |
-| Linux       | Yes     | No      |
+| Your system | Android | iOS      |
+| ----------- | ------- | -------- |
+| Windows     | Yes     | No       |
+| macOS       | Yes     | Untested |
+| Linux       | Yes     | No       |
 
 ## Requirements for Android
 
 - Node.js, in a version allowed by `engines` in `package.json`.
 - JDK 17.
 - The Android SDK, with `ANDROID_HOME` pointing to it. Android Studio includes it, together with `adb` and the emulator.
+
+## Requirements for iOS
+
+- A Mac with Xcode, opened at least once, and CocoaPods.
+- For a physical device or the App Store, an Apple account added in Xcode. The App Store needs a paid one.
 
 The CLI checks all of this before each build and explains how to fix what is missing.
 
@@ -48,6 +53,8 @@ pnpm test
 ```
 
 `pnpm build` also generates `schema.json` from the zod schema.
+
+The `iOS` workflow builds and opens a real app on a Mac of GitHub. It takes a while, so it only runs by hand, from the Actions tab.
 
 ## License
 
