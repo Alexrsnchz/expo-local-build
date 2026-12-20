@@ -1,0 +1,67 @@
+# Real iOS builds on the Macs of GitHub, for those of us without one.
+#
+# It only runs by hand: Actions tab > iOS > Run workflow. The standard machines are
+# free in public repositories. In a private one, macOS uses up the included minutes
+# much faster than Linux.
+name: iOS
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.profile }}
+    # Expo 58 needs Xcode 26.4 or newer, which this image has.
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      # One profile that fails must not hide the result of the others.
+      fail-fast: false
+      matrix:
+        profile: [development, preview, production]
+    defaults:
+      run:
+        shell: bash
+    env:
+      APP: ${{ github.workspace }}/../elbtest
+      OUTPUT: ${{ github.workspace }}/../output
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Pack the CLI
+        run: |
+          npm install --global pnpm@12
+          pnpm install --frozen-lockfile
+          pnpm build
+          mkdir -p "$OUTPUT"
+          npm pack --pack-destination "$OUTPUT"
+
+      # With npm, to check that the published package does not depend on pnpm.
+      - name: Create an Expo app and install the package
+        run: |
+          npx --yes create-expo-app@latest "$APP" --yes --template blank-typescript@sdk-58
+          cd "$APP"
+          npx expo install expo-dev-client
+          npm install --save-dev "$OUTPUT"/*.tgz
+          npx expo-local-build --version
+
+      - name: Build and run the app
+        run: node tests/e2e/ios.ts "${{ matrix.profile }}" "$APP" "$OUTPUT"
+
+      # Last, and even after a failure: each run should find out as much as possible.
+      - name: Unit tests on macOS
+        if: ${{ !cancelled() }}
+        run: pnpm test
+
+      - name: Keep the screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-${{ matrix.profile }}
+          path: ${{ env.OUTPUT }}/*.png
+          if-no-files-found: ignore
