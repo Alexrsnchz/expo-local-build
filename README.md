@@ -2,7 +2,7 @@
 
 Interactive CLI that builds React Native + Expo apps on your own machine, without the EAS queue, an EAS project or an Expo account.
 
-> **Work in progress.** Android works, tested on Windows with an empty Expo 58 project. iOS is written but **has never been run on a Mac**, so expect problems. The package is not published on npm.
+> **Work in progress.** Android is tested on Windows and iOS on the simulator, both with an empty Expo 58 project. Physical iPhones and the final `.ipa` for the App Store **have never been tested**, because they need an Apple account. The package is not published on npm.
 
 ## What it does
 
@@ -16,11 +16,11 @@ Run `expo-local-build` in the root of your Expo project. It asks for a profile, 
 
 ## Where builds can run
 
-| Your system | Android | iOS      |
-| ----------- | ------- | -------- |
-| Windows     | Yes     | No       |
-| macOS       | Yes     | Untested |
-| Linux       | Yes     | No       |
+| Your system | Android  | iOS |
+| ----------- | -------- | --- |
+| Windows     | Yes      | No  |
+| macOS       | Untested | Yes |
+| Linux       | Untested | No  |
 
 ## Requirements for Android
 

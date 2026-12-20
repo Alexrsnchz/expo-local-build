@@ -1,8 +1,10 @@
 /**
  * Simulators and physical devices of Apple.
  *
- * TODO(iOS): nothing here has run on a Mac yet. The formats of the two lists come
- * from the code of the Expo CLI, which reads the same ones.
+ * The iOS workflow tests the simulators on a real Mac.
+ *
+ * TODO(iOS): check the physical devices. The format of their list comes from the
+ * code of the Expo CLI, which reads the same one.
  */
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

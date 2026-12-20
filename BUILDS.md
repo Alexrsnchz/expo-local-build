@@ -86,7 +86,7 @@ The result is copied to `outputDir`, named after the profile, the platform and t
 
 ## What each profile builds on iOS
 
-> This part has never been run on a Mac.
+> Tested on the simulator with Xcode 26.6. Physical devices and the signed `.ipa` have never been tested, because they need an Apple account.
 
 | Profile       | Configuration | Result | Signed with                                    | `NODE_ENV`    |
 | ------------- | ------------- | ------ | ---------------------------------------------- | ------------- |

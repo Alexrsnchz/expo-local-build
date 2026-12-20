@@ -1,8 +1,10 @@
 /**
  * iOS builds with Xcode.
  *
- * TODO(iOS): nothing here has run on a Mac yet. The commands follow the ones of
- * `expo run:ios`, and the tests only check their order and arguments.
+ * The iOS workflow tests it on a real Mac, except what needs an Apple account.
+ *
+ * TODO(iOS): check with an account the signature for a physical device and the
+ * export of the .ipa.
  */
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';

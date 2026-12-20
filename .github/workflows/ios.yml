@@ -24,9 +24,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      APP: ${{ github.workspace }}/../elbtest
-      OUTPUT: ${{ github.workspace }}/../output
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -38,20 +35,20 @@ jobs:
           npm install --global pnpm@12
           pnpm install --frozen-lockfile
           pnpm build
-          mkdir -p "$OUTPUT"
-          npm pack --pack-destination "$OUTPUT"
+          mkdir -p "$RUNNER_TEMP/output"
+          npm pack --pack-destination "$RUNNER_TEMP/output"
 
       # With npm, to check that the published package does not depend on pnpm.
       - name: Create an Expo app and install the package
         run: |
-          npx --yes create-expo-app@latest "$APP" --yes --template blank-typescript@sdk-58
-          cd "$APP"
+          npx --yes create-expo-app@latest "$RUNNER_TEMP/elbtest" --yes --template blank-typescript@sdk-58
+          cd "$RUNNER_TEMP/elbtest"
           npx expo install expo-dev-client
-          npm install --save-dev "$OUTPUT"/*.tgz
+          npm install --save-dev "$RUNNER_TEMP"/output/*.tgz
           npx expo-local-build --version
 
       - name: Build and run the app
-        run: node tests/e2e/ios.ts "${{ matrix.profile }}" "$APP" "$OUTPUT"
+        run: node tests/e2e/ios.ts "${{ matrix.profile }}" "$RUNNER_TEMP/elbtest" "$RUNNER_TEMP/output"
 
       # Last, and even after a failure: each run should find out as much as possible.
       - name: Unit tests on macOS
@@ -63,5 +60,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ios-${{ matrix.profile }}
-          path: ${{ env.OUTPUT }}/*.png
+          path: ${{ runner.temp }}/output/*.png
           if-no-files-found: ignore
