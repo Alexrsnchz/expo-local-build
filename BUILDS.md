@@ -91,7 +91,7 @@ The result is copied to `outputDir`, named after the profile, the platform and t
 
 ## What each profile builds on iOS
 
-> Tested on the simulator with Xcode 26.6. Physical devices and the signed `.ipa` have never been tested, because they need an Apple account.
+> **Never tested on a real iPhone or iPad**, only on the simulator. The signed `.ipa` has never been created either. [What has been tested](./README.md#what-has-been-tested) explains how.
 
 | Profile       | Configuration | Result | Signed with                                    | `NODE_ENV`    |
 | ------------- | ------------- | ------ | ---------------------------------------------- | ------------- |

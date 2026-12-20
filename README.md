@@ -16,7 +16,7 @@ Checking the environment...
 Build ready: C:\dev\my-app\builds\preview-android_2026-01-31_09h05m00s.apk
 ```
 
-> **Status.** Android is tested on Windows and iOS on the simulator, both with an empty Expo 58 project. Physical iPhones and the final `.ipa` for the App Store **have never been tested**, because they need an Apple account. The package is not on npm yet.
+> ⚠️ **iOS has never been tested on a real iPhone or iPad**, only on the simulator. [What has been tested](#what-has-been-tested) explains how.
 
 ## Quick start
 
@@ -68,11 +68,44 @@ To try a build on a physical Android device, choose between installing it by USB
 
 ## Where builds can run
 
-| Your system | Android  | iOS |
-| ----------- | -------- | --- |
-| Windows     | Yes      | No  |
-| macOS       | Untested | Yes |
-| Linux       | Untested | No  |
+| Your system | Android  | iOS                                                        |
+| ----------- | -------- | ---------------------------------------------------------- |
+| Windows     | Yes      | No                                                         |
+| macOS       | Untested | Yes, [tested only on the simulator](#what-has-been-tested) |
+| Linux       | Untested | No                                                         |
+
+## What has been tested
+
+Everything below was done with a small Expo 58 project. Projects with many native libraries have not been tested.
+
+### Android: on real devices
+
+Tested on Windows 11, with the emulator and a physical phone.
+
+| Profile       | What was checked                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| `development` | Installed on the emulator, by USB and from the `.apk`. Opened, and connected to the server       |
+| `preview`     | Installed on the emulator, by USB and from the `.apk`. Opened, with the variables of its profile |
+| `production`  | The `.aab` is created, with the right signature and version. **Never uploaded to Google Play**   |
+
+### iOS: only on the simulator
+
+This part has not been used on a personal Mac or with a real iPhone. It is tested automatically on a Mac of GitHub, with macOS 26 and Xcode 26.6, by [this workflow](./.github/workflows/ios.yml). It installs the package in a new app, answers the questions of the CLI and checks the result:
+
+| Profile       | What was checked                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| `development` | Built, installed and opened on the simulator, and connected to the server                      |
+| `preview`     | Built, installed and opened on the simulator, with the variables of its profile                |
+| `production`  | Built with the right version, up to the signature. **The final `.ipa` has never been created** |
+
+**What has never been tested on iOS**, because it needs an Apple account:
+
+- signing, installing or opening an app on a real iPhone or iPad;
+- creating the signed `.ipa`, and uploading it to the App Store or TestFlight.
+
+That code is written and follows the tools of Apple, but it may fail. If you try it, please [open an issue](https://github.com/Alexrsnchz/expo-local-build/issues) with the result, also when it works.
+
+## Requirements
 
 ### Requirements for Android
 
